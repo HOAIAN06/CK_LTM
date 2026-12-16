@@ -24,11 +24,8 @@ desktop/
 ├── src/preload/index.ts                           architecture  (window.nq)
 ├── src/preload/api.d.ts                           architecture  (tài liệu kiểu của preload)
 ├── src/shared/protocol/**                         protocol
-├── src/shared/media-ipc.ts                        camera   (hợp đồng IPC kênh media)
 ├── src/main/net/**                                protocol
-├── src/main/media/**                              camera
-├── src/main/ipc/register-media-handlers.ts        camera   (đã nối vào index.ts)
-├── src/renderer/**                                ui-designer + gameplay + camera
+├── src/renderer/**                                ui-designer + gameplay
 └── docs/desktop/architecture.md                   architecture  (file này)
 ```
 
@@ -41,7 +38,7 @@ trong báo cáo cuối, không tự sửa.
 
 ```text
 ┌──────────────────────────── Java backend (không đổi) ────────────────────────────┐
-│  NihongoQuestServer : TCP 5000 (control JSON-line), 5001 (media nhị phân)       │
+│  NihongoQuestServer : TCP 5000 (control JSON-line)                              │
 │  PostgreSQL/Supabase : chỉ server truy cập                                      │
 └───────────────────────────────────▲─────────────────────────────────────────────┘
                                     │ TCP (node:net) — CHỈ ở main process
@@ -218,7 +215,7 @@ renderer bị xoá sạch. Router sẽ đẩy người dùng về `/login`, như
 **Hợp đồng reload (phía main):**
 
 1. Main **không** expose kênh reload/điều khiển cửa sổ. Bề mặt renderer chỉ có
-   `connect|disconnect|send|getStatus|onEvent|app` (+ `media` của giai đoạn camera).
+   `connect|disconnect|send|getStatus|onEvent|app`.
 2. Main **chịu được** reload: trạng thái kết nối thuộc main nên `nq:status` vẫn trả đúng sau
    reload, `nq:event` chỉ phát cho document hiện tại (đăng ký của preload cũ bị huỷ cùng
    document, không rò rỉ listener trong main).
@@ -239,7 +236,7 @@ Production (chuỗi thật, gắn vào **mọi** response `nq-app://`):
 
 ```text
 default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline';
-img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:;
+img-src 'self' data: blob:; font-src 'self' data:;
 connect-src 'self'; worker-src 'self' blob:; frame-src 'none'; child-src 'none';
 object-src 'none'; base-uri 'none'; form-action 'none'
 ```
@@ -266,16 +263,12 @@ cần thêm, đó là quyết định mới phải ghi `docs/AI_LOG.md` kèm lý
 
 | Permission | Điều kiện | Vì sao |
 |---|---|---|
-| `media` (camera/micro) | request từ main frame + origin tin cậy | proctoring |
 | `fullscreen` | origin tin cậy | chế độ thi toàn màn hình |
 
-Tất cả quyền khác bị **từ chối**, gồm `notifications`, `geolocation`, `midi`/`midiSysex`,
+Tất cả quyền khác bị **từ chối**, gồm `media`, `notifications`, `geolocation`, `midi`/`midiSysex`,
 `clipboard-read`, `display-capture`, `usb`, `serial`, `hid`, `openExternal`,
 `payment-handler`, `window-management`, `storage-access`, `background-sync`… Muốn thêm quyền
 phải sửa đúng tập `ALLOWED_PERMISSIONS` và ghi lý do vào `docs/AI_LOG.md`.
-
-Camera không chặn việc vào quiz: nếu người dùng từ chối, `getUserMedia` lỗi, renderer hiển thị
-và vẫn chơi được (chính sách P0).
 
 ### 6.3 Điều hướng và cửa sổ
 
@@ -294,8 +287,7 @@ hoặc origin Vite trong dev. Cùng hàm này được dùng để kiểm tra se
 
 ## 7. Hợp đồng IPC
 
-Nguồn sự thật của kênh điều khiển: `src/shared/ipc.ts` (`IPC_CHANNELS`). Kênh media có hợp
-đồng riêng do camera sở hữu: `src/shared/media-ipc.ts` (`NQ_MEDIA_CHANNELS`).
+Nguồn sự thật của kênh điều khiển: `src/shared/ipc.ts` (`IPC_CHANNELS`).
 
 | Channel | Hướng | Kiểu | Trạng thái |
 |---|---|---|---|
@@ -304,13 +296,6 @@ Nguồn sự thật của kênh điều khiển: `src/shared/ipc.ts` (`IPC_CHANN
 | `nq:send` | renderer → main | `invoke` | **đã có** — `OutboundMessage` → `NqResult` |
 | `nq:status` | renderer → main | `invoke` | **đã có** — → `ConnectionStatus` |
 | `nq:event` | main → renderer | `webContents.send` | **đã có** — `NqEvent` |
-| `nq:media:*` | cả hai chiều | `invoke` / `send` | **đã có** — 6 lệnh + kênh đẩy `nq:media:frame` |
-
-Kênh media nằm ở `src/main/media/**`, `src/main/ipc/register-media-handlers.ts`,
-`src/preload/media.ts`, `src/shared/media-ipc.ts`; `src/main/index.ts` gọi
-`registerMediaHandlers()` ngay cạnh `registerControlHandlers()` và dispose cùng vòng đời.
-`NqBridge` trong `src/shared/ipc.ts` **không** có field `media` (giữ bề mặt cũ ổn định);
-renderer đọc qua `readMediaBridge()`/`getMediaApi()` của `features/proctor/media-client.ts`.
 
 `OutboundMessage`/`ServerMessage` **không định nghĩa lại**: `shared/ipc.ts` re-export từ
 `shared/protocol/payloads.ts` (mirror `Payloads.java`), nên renderer có type-safety thật theo
@@ -386,7 +371,6 @@ window.nq.send(frame)               // Promise<NqResult>
 window.nq.getStatus()               // Promise<ConnectionStatus>
 window.nq.onEvent(fn)               // () => void  (huỷ đăng ký)
 window.nq.app                      // { version, platform, packaged }
-// window.nq.media                 // có ở runtime (preload/media.ts); kiểu qua features/proctor/media-client
 ```
 
 Khai báo `Window.nq` nằm trong `src/shared/ipc.ts`, **không** nằm trong `src/preload/api.d.ts`,
@@ -411,11 +395,7 @@ Chỉ `console.*` của Electron (stderr/stdout); chưa có file log.
 
 ## 8. Những gì **chưa** hiện thực (không được coi là đã có)
 
-1. **Media transport đã có code và đã nối vào main**, nhưng **chưa từng chạy với webcam thật**
-   và chưa đối chiếu với `ProctorMediaRelay` thật trên LAN. Bằng chứng hiện có: 91 unit test
-   (codec golden vector, publisher/subscriber qua TCP loopback, validator IPC) + build chứa
-   `nq:media:*`. Các bước kiểm tra thủ công nằm ở `docs/desktop/proctoring.md`.
-2. **Đóng gói (packaging).** `electron-builder.yml` tồn tại nhưng chưa từng chạy trên máy này;
+1. **Đóng gói (packaging).** `electron-builder.yml` tồn tại nhưng chưa từng chạy trên máy này;
    chưa xác minh `nq-app://` + `net.fetch(file://)` đọc được file **trong asar** (asar chưa được
    kiểm chứng), chưa có cài đặt thử trên Windows.
 3. **Kiểm tra ở tầng OS.** Không có code signing, notarization (macOS), hardened runtime, kiểm
@@ -443,8 +423,7 @@ Chỉ `console.*` của Electron (stderr/stdout); chưa có file log.
 | 5 | `disconnect` khi thoát app có thể chưa kịp flush frame `DISCONNECT` (app quit ngay) | Chấp nhận được: server Java dọn session khi socket đóng; kiểm tra `logs/server.log` khi thoát đột ngột |
 | 6 | Một lần connect lỗi phát hai event `status=error` | UI nên idempotent khi nhận `status`; kiểm tra không nháy thông báo hai lần |
 | 7 | DevTools được phép điều hướng `devtools://` khi chưa đóng gói | Chỉ ảnh hưởng bản dev; `devTools: false` khi đóng gói |
-| 8 | Permission `media` cấp cho cả micro, không chỉ camera | Nếu proctoring chỉ cần hình, siết `details.mediaTypes` khi camera agent làm |
-| 9 | Bản đóng gói **không có menu**, nên trên macOS không còn Edit menu: `Cmd+C/V/A` trong ô nhập và `Cmd+Q` có thể không hoạt động (trên Windows/Linux Chromium tự xử lý phím soạn thảo, không cần menu) | Nếu macOS thành mục tiêu: thêm menu chỉ gồm `appMenu` + `editMenu` (không View/Reload/DevTools) — hiện chưa làm vì deliverable là Windows NSIS và yêu cầu là **không menu** ở production |
+| 8 | Bản đóng gói **không có menu**, nên trên macOS không còn Edit menu: `Cmd+C/V/A` trong ô nhập và `Cmd+Q` có thể không hoạt động (trên Windows/Linux Chromium tự xử lý phím soạn thảo, không cần menu) | Nếu macOS thành mục tiêu: thêm menu chỉ gồm `appMenu` + `editMenu` (không View/Reload/DevTools) — hiện chưa làm vì deliverable là Windows NSIS và yêu cầu là **không menu** ở production |
 | 10 | Renderer vẫn có thể tự `location.reload()` (error boundary) → main giữ socket đã xác thực, UI về `/login` mà không connect lại được | Gameplay phải thêm hành động "Ngắt kết nối" ở `/login` (hoặc nút reload có `disconnect()` trước); QA kiểm tra lại kịch bản F-01 sau khi gameplay sửa |
 | 11 | Menu dev vẫn cho `Ctrl+R` — dev có thể tự tạo trạng thái "connected nhưng chưa đăng nhập" | Chỉ ảnh hưởng bản dev; không có trong bản phát hành (`app.isPackaged`) |
 

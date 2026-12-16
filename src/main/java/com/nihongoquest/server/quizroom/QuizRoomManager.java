@@ -4,8 +4,6 @@ import com.nihongoquest.common.protocol.Message;
 import com.nihongoquest.common.protocol.MessageType;
 import com.nihongoquest.common.protocol.Payloads;
 import com.nihongoquest.server.network.ClientHandler;
-import com.nihongoquest.server.media.ProctorMediaRelay;
-import com.nihongoquest.common.media.MediaProtocol;
 import com.nihongoquest.server.question.Choice;
 import com.nihongoquest.server.question.Question;
 import com.nihongoquest.server.quiz.QuizSetException;
@@ -33,7 +31,6 @@ public class QuizRoomManager {
     private final QuizRoomReportRepository reports;
     private final IntSupplier pinSupplier;
     private final Duration hostReconnectGrace;
-    private ProctorMediaRelay mediaRelay;
     private final Map<String, QuizRoom> rooms = new ConcurrentHashMap<>();
     private final Map<Long, QuizRoom> userRooms = new ConcurrentHashMap<>();
 
@@ -74,16 +71,11 @@ public class QuizRoomManager {
         this.hostReconnectGrace = hostReconnectGrace;
     }
 
-    public void setMediaRelay(ProctorMediaRelay mediaRelay) { this.mediaRelay = mediaRelay; }
-
     public synchronized void create(ClientHandler host, Payloads.QuizRoomCreateRequest request)
             throws SQLException {
         requireAvailable(host);
         if (request == null || request.durationMinutes() < 1 || request.durationMinutes() > 15) {
             throw new QuizRoomException("INVALID_DURATION");
-        }
-        if (request.proctoringEnabled() && request.hostPlays()) {
-            throw new QuizRoomException("PROCTORING_HOST_CANNOT_PLAY");
         }
         Payloads.QuizSetEdit quizSet;
         try {
@@ -94,14 +86,12 @@ public class QuizRoomManager {
         List<Question> questions = snapshot(quizSet);
         String pin = uniquePin();
         QuizRoom room = new QuizRoom(pin, host, quizSet.title(), request.hostPlays(),
-                request.proctoringEnabled(),
                 request.durationMinutes() * 60, questions, scheduler, System::nanoTime,
                 hostReconnectGrace, this::scheduleCleanup, report -> publishReport(pin, report));
         rooms.put(pin, room);
         userRooms.put(host.getPlayerId(), room);
         LOGGER.info(() -> "quiz_room_created pin=" + maskPin(pin)
-                + " hostId=" + host.getPlayerId()
-                + " proctoring=" + request.proctoringEnabled());
+                + " hostId=" + host.getPlayerId());
         host.send(new Message(MessageType.QUIZ_ROOM_CREATED,
                 Payloads.toJson(new Payloads.QuizRoomCreated(
                         room.lobbyFor(host.getPlayerId())))));
@@ -121,9 +111,6 @@ public class QuizRoomManager {
     public void start(ClientHandler client) {
         QuizRoom room = requireCurrent(client);
         room.start(client);
-        if (room.isProctoringEnabled()) {
-            for (long userId : room.memberIds()) issueMediaSession(room, userId);
-        }
     }
 
     public void answer(ClientHandler client, Payloads.QuizAnswerData answer) {
@@ -172,18 +159,9 @@ public class QuizRoomManager {
         }
     }
 
-    public void reportProctorStatus(ClientHandler client, Payloads.ProctorStatusReport report) {
-        requireCurrent(client).reportProctorStatus(client, report);
-    }
-
-    public void reportProctorEvent(ClientHandler client, Payloads.ProctorEventReport report) {
-        requireCurrent(client).reportProctorEvent(client, report);
-    }
-
     public synchronized void leave(ClientHandler client) {
         QuizRoom room = requireCurrent(client);
         room.leave(client);
-        if (mediaRelay != null) mediaRelay.revokeUser(room.getPin(), client.getPlayerId());
         userRooms.remove(client.getPlayerId(), room);
     }
 
@@ -195,7 +173,6 @@ public class QuizRoomManager {
         QuizRoom room = userRooms.get(client.getPlayerId());
         if (room != null) {
             room.disconnected(client);
-            if (mediaRelay != null) mediaRelay.revokeUser(room.getPin(), client.getPlayerId());
         }
     }
 
@@ -204,7 +181,6 @@ public class QuizRoomManager {
         QuizRoom room = userRooms.get(client.getPlayerId());
         if (room == null) return false;
         if (room.reconnect(client)) {
-            if (room.isRunning() && room.isProctoringEnabled()) issueMediaSession(room, client.getPlayerId());
             return true;
         }
         userRooms.remove(client.getPlayerId(), room);
@@ -283,7 +259,6 @@ public class QuizRoomManager {
 
     private synchronized void cleanup(QuizRoom room) {
         rooms.remove(room.getPin(), room);
-        if (mediaRelay != null) mediaRelay.closeRoom(room.getPin());
         for (long userId : room.memberIds()) userRooms.remove(userId, room);
     }
 
@@ -326,30 +301,11 @@ public class QuizRoomManager {
         if (!client.isAuthenticated()) throw new QuizRoomException("NOT_AUTHENTICATED");
     }
 
-    public void reissueMediaSession(String pin, long userId) {
-        QuizRoom room = rooms.get(pin);
-        if (room != null && room.isRunning() && room.isProctoringEnabled()
-                && room.connectedMember(userId) != null) issueMediaSession(room, userId);
-    }
-
-    private void issueMediaSession(QuizRoom room, long userId) {
-        if (mediaRelay == null || !mediaRelay.isRunning()) return;
-        ClientHandler member = room.connectedMember(userId);
-        if (member == null || !member.isConnected()) return;
-        Payloads.MediaRole role = room.isHost(userId)
-                ? Payloads.MediaRole.HOST_SUBSCRIBER : Payloads.MediaRole.PUBLISHER;
-        ProctorMediaRelay.Ticket ticket = mediaRelay.issueTicket(room.getPin(), userId, role);
-        member.send(new Message(MessageType.PROCTOR_MEDIA_SESSION,
-                Payloads.toJson(new Payloads.ProctorMediaSession(room.getPin(), role,
-                        mediaRelay.getLocalPort(), ticket.token(), ticket.expiresAtEpochMillis()))));
-    }
-
     public int activeRoomCount() { return rooms.size(); }
 
     public void shutdown() {
         List<QuizRoom> active = List.copyOf(rooms.values());
         active.forEach(QuizRoom::shutdown);
-        if (mediaRelay != null) active.forEach(room -> mediaRelay.closeRoom(room.getPin()));
         rooms.clear();
         userRooms.clear();
     }

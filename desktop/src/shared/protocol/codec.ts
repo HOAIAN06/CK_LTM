@@ -6,7 +6,7 @@
  *
  * `encodeMessage` returns ONE line without a trailing newline; the transport appends `\n`.
  * `decodeMessage` validates only the envelope — never gameplay semantics — and never includes
- * payload contents in an error (payloads can contain passwords, PINs and media tickets).
+ * payload contents in an error (payloads can contain passwords and PINs).
  */
 
 import { isMessageType } from './message-types'
@@ -57,7 +57,7 @@ export function isProtocolError(value: unknown): value is ProtocolError {
  *
  * `frame.type` is validated at runtime because the value crosses an IPC boundary. Native
  * `JSON.stringify` errors are intentionally discarded: their messages can quote payload keys and
- * this layer must never leak credentials, PINs or media tickets.
+ * this layer must never leak credentials or PINs.
  *
  * @throws ProtocolError with a stable, payload-free `code`.
  */

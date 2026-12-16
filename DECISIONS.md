@@ -1,5 +1,35 @@
 # DECISIONS — Nhật ký quyết định
 
+## D-025 — Gỡ bỏ hoàn toàn tính năng camera / giám sát / nhận diện khuôn mặt
+
+- Trạng thái: đã quyết định và triển khai 2026-12-17 theo yêu cầu rõ ràng của người dùng
+  ("xóa toàn bộ chức năng camera và nhận diện khuôn mặt, cả giao diện và cả backend",
+  bao gồm cả JavaFX client + Java server + Electron desktop).
+- Quyết định:
+  - Xóa toàn bộ `client/proctor/`, `server/media/`, `common/media/`, `ProctorDashboardController`,
+    `proctor-dashboard.fxml`, 5 model ONNX trong `resources/models/proctoring/` và license tương ứng.
+  - Xóa các `MessageType` (`PROCTOR_*`), `Protocol.DEFAULT_MEDIA_PORT`, các payload/field proctoring
+    (`proctoringEnabled`, `cameraStatus`, `calibrationStatus`, `warningCount`).
+  - Xóa dependency `javacv`, `opencv`, `openblas`, `ffmpeg` (và profile `linux-x86_64`) khỏi `pom.xml`.
+  - Xóa toàn bộ proctoring/camera/media trong `desktop/` (Electron) và `docs/proctoring.md`, `docs/desktop/proctoring.md`.
+- Hệ quả: Quiz Room chỉ còn chế độ thi đấu thường (tối đa 20 người chơi, host có thể chọn tham gia
+  trả lời hoặc chỉ điều khiển phòng). Server chỉ mở một cổng TCP gameplay (mặc định 5000), không mở
+  cổng media 5001. Các quyết định D-002, D-003, D-005, D-007, D-008, D-009 (UNKNOWN), D-014 hết hiệu lực.
+
+## D-024 — Bật lại hiệu ứng âm thanh gameplay (thay thế D-012/D-015)
+
+- Trạng thái: đã quyết định và triển khai 2026-12-17 theo yêu cầu mới, rõ ràng của người dùng
+  ("thêm âm thanh chọn đúng/sai, thắng/thua khi 1v1 hoặc quiz").
+- Quyết định: thêm `client/ui/GameSound` sinh PCM 16-bit mono tại runtime bằng
+  `javax.sound.sampled` của JDK. **Không** thêm `javafx-media`, không thêm asset âm thanh.
+- Phạm vi: chỉ gameplay JavaFX — đúng, sai, hết giờ, tích tắc 5 giây cuối, thắng/thua/hòa ở
+  Ranked 1v1 và Quiz Room. Host Quiz Room (không chơi) không nghe tick/kết quả. Camera,
+  proctoring, điều hướng không có âm thanh.
+- Ràng buộc: phát trên một thread daemon `game-sound`, không chặn JavaFX thread; lỗi thiết bị
+  chỉ ghi log rồi bỏ qua. Tắt bằng `-Dnihongoquest.sound=off` hoặc `NIHONGO_SOUND=off`.
+- Hệ quả: D-012 và D-015 hết hiệu lực về phần "không âm thanh"; lý do gỡ bỏ trước đây
+  (`javafx-media`, `AudioClip`) không còn áp dụng vì không dùng các thành phần đó.
+
 ## D-023 — Kiểm chứng toolchain desktop ngoài repo (exFAT không hỗ trợ symlink)
 
 - Trạng thái: đã quyết định và triển khai 2026-11-15.

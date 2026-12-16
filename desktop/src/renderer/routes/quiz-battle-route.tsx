@@ -24,10 +24,9 @@ import {
   Spinner,
   cn
 } from '../components/ui'
-import { Check, Clock, LogOut, ShieldCheck, Trophy, Users, X } from '../components/ui/icons'
+import { Check, Clock, LogOut, Trophy, Users, X } from '../components/ui/icons'
 import { useSessionStore } from '../lib/session-store'
 import { useNow } from '../lib/timers'
-import { ProctorBattlePanel } from '../features/proctor'
 import {
   formatClock,
   isQuizInputLocked,
@@ -289,29 +288,6 @@ export function QuizBattleRoute(): ReactNode {
           description={notice.description}
           onDismiss={clearNotice}
         />
-      ) : null}
-
-      {started.proctoringEnabled ? (
-        <Card padding="md" className="mb-4">
-          <div className="flex items-start gap-3">
-            <span
-              aria-hidden="true"
-              className="grid size-9 shrink-0 place-items-center rounded-nq-md bg-nq-info-soft text-nq-info"
-            >
-              <ShieldCheck size={18} />
-            </span>
-            <div className="min-w-0">
-              <p className="text-nq-sm font-semibold text-nq-text">Phòng có giám sát camera</p>
-              <p className="nq-pretty mt-0.5 text-nq-xs leading-normal text-nq-text-secondary">
-                Cảnh báo camera không chặn việc trả lời và không làm thay đổi điểm của bạn.
-              </p>
-              {/* Preview thu nhỏ của người chơi, hoặc lối vào bảng giám sát của host. */}
-              <div data-nq-proctor-slot="battle" aria-label="Khu vực camera giám sát" className="mt-2">
-                <ProctorBattlePanel started={started} />
-              </div>
-            </div>
-          </div>
-        </Card>
       ) : null}
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">

@@ -55,7 +55,6 @@ export interface QuizState {
     quizSetId: number
     durationMinutes: number
     hostPlays: boolean
-    proctoringEnabled: boolean
   }) => Promise<NqResult>
   joinRoom: (pin: string) => Promise<NqResult>
   startRoom: () => Promise<NqResult>
@@ -161,8 +160,7 @@ export const useQuizStore = create<QuizState>()((set, get) => ({
       payload: {
         quizSetId: input.quizSetId,
         durationMinutes: input.durationMinutes,
-        hostPlays: input.hostPlays,
-        proctoringEnabled: input.proctoringEnabled
+        hostPlays: input.hostPlays
       }
     })
     if (!result.ok) {
@@ -301,7 +299,7 @@ export const useQuizStore = create<QuizState>()((set, get) => ({
         const lobby = message.payload
         joinRoomWatchdog.clear()
         // Lần đầu nhận lobby (join qua PIN hoặc qua lời mời) thì shell nên mở sảnh chờ;
-        // các cập nhật sau đó (presence, camera) chỉ thay dữ liệu, không điều hướng lại.
+        // các cập nhật sau đó (presence) chỉ thay dữ liệu, không điều hướng lại.
         const fresh = get().lobby === null && get().started === null
         set({ lobby, joinPending: false, ...(fresh ? { restoreTarget: 'lobby' as const } : {}) })
         break
@@ -333,8 +331,7 @@ export const useQuizStore = create<QuizState>()((set, get) => ({
             title: data.lobby.title,
             durationSeconds: data.running ? Math.max(1, data.remainingSeconds) : 0,
             playing: data.playing,
-            host: data.lobby.currentUserHost,
-            proctoringEnabled: data.proctoringEnabled
+            host: data.lobby.currentUserHost
           },
           battle: data.running ? createQuizBattleState(pin, now, data.remainingSeconds) : null,
           leaderboard: null,

@@ -8,7 +8,7 @@ export interface AppShellProps {
   sidebar: ReactNode
   /** Optional in-content bar under the title bar (`AppHeader`). */
   header?: ReactNode
-  /** Optional right rail (live scores, camera, hints). Hidden under 1280px. */
+  /** Optional right rail (live scores, hints). Hidden under 1280px. */
   rightRail?: ReactNode
   children: ReactNode
   /** Max width of the content column: 1120px default, `full` for data views. */

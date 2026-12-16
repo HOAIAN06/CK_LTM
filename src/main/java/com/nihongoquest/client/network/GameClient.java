@@ -173,19 +173,9 @@ public class GameClient {
                 Payloads.toJson(new Payloads.QuizSetId(quizSetId)));
     }
 
-    public void createQuizRoom(long quizSetId, int durationMinutes, boolean hostPlays,
-                               boolean proctoringEnabled) {
+    public void createQuizRoom(long quizSetId, int durationMinutes, boolean hostPlays) {
         send(MessageType.QUIZ_ROOM_CREATE, Payloads.toJson(
-                new Payloads.QuizRoomCreateRequest(
-                        quizSetId, durationMinutes, hostPlays, proctoringEnabled)));
-    }
-
-    public void reportProctorStatus(Payloads.ProctorStatusReport report) {
-        send(MessageType.PROCTOR_STATUS_REPORT, Payloads.toJson(report));
-    }
-
-    public void reportProctorEvent(Payloads.ProctorEventReport report) {
-        send(MessageType.PROCTOR_EVENT_REPORT, Payloads.toJson(report));
+                new Payloads.QuizRoomCreateRequest(quizSetId, durationMinutes, hostPlays)));
     }
 
     public void joinQuizRoom(String pin) {

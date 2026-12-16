@@ -2,7 +2,7 @@
  * Kiểu dữ liệu của Quiz Room phía renderer.
  *
  * Quiz Room khác Ranked ở ba điểm luật (docs/protocol.md §7):
- * - `sessionId` **bằng** `pin`; phòng bật proctoring tối đa 6 người, không thì 20.
+ * - `sessionId` **bằng** `pin`; phòng tối đa 20 người chơi.
  * - Điểm mỗi câu đúng là 500–1000 theo thời gian còn lại; client chỉ hiển thị.
  * - Có lobby, host điều khiển, và phòng có thể bị hủy (`HOST_CANCELLED`/`SERVER_STOPPED`).
  *
@@ -23,8 +23,6 @@ export const QUIZ_MAX_DURATION_MINUTES = 15
 export const QUIZ_PIN_LENGTH = 6
 /** `QuizRoom.MIN_PLAYERS`. */
 export const QUIZ_MIN_PLAYERS = 2
-/** `QuizRoom.MAX_HD_PROCTORED_PLAYERS`. */
-export const QUIZ_MAX_PROCTORED_PLAYERS = 6
 /** `QuizRoom.MAX_PLAYERS`. */
 export const QUIZ_MAX_PLAYERS = 20
 

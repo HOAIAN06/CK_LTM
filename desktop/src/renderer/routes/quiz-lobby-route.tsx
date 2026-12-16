@@ -3,9 +3,6 @@
  *
  * Nguồn dữ liệu: `QUIZ_ROOM_CREATED` / `QUIZ_LOBBY_UPDATE` / `QUIZ_REJOINED` → `lobby`
  * trong store; `QUIZ_ROOM_START` → `/quiz/battle`.
- *
- * Bất biến (D-002/D-005): host chỉ cần ≥ 2 người chơi **đang kết nối**; trạng thái camera
- * không bao giờ chặn nút bắt đầu, và UI nói rõ điều đó khi có camera lỗi.
  */
 import { useEffect, useState, type ReactNode } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
@@ -19,34 +16,22 @@ import {
   Dialog,
   ErrorBanner
 } from '../components/ui'
-import { Check, Copy, DoorOpen, Play, ShieldCheck, Users, X } from '../components/ui/icons'
+import { Check, Copy, DoorOpen, Play, Users, X } from '../components/ui/icons'
 import { useSessionStore } from '../lib/session-store'
 import {
-  cameraIssues,
-  cameraLabel,
-  cameraTone,
   canHostStart,
   connectedPlayerCount,
   lobbyStatusText,
   useQuizStore,
-  type CameraTone,
   type QuizNoticeTone
 } from '../lib/quiz'
 import { useServerMessage } from '../lib/hooks'
-import { ProctorLobbyPanel } from '../features/proctor'
 
 const BANNER_TONE: Record<QuizNoticeTone, 'info' | 'success' | 'warning' | 'danger'> = {
   info: 'info',
   success: 'success',
   warning: 'warning',
   danger: 'danger'
-}
-
-const CHIP_TONE: Record<CameraTone, 'success' | 'warning' | 'danger' | 'neutral'> = {
-  success: 'success',
-  warning: 'warning',
-  danger: 'danger',
-  neutral: 'neutral'
 }
 
 export function QuizLobbyRoute(): ReactNode {
@@ -79,10 +64,8 @@ export function QuizLobbyRoute(): ReactNode {
   }
 
   const isHost = lobby.currentUserHost
-  const capacityLabel = lobby.proctoringEnabled ? '/6' : '/20'
   const startEnabled = canHostStart(lobby, startPending)
   const connected = connectedPlayerCount(lobby.members)
-  const issues = cameraIssues(lobby)
 
   async function handleCopyPin(): Promise<void> {
     if (!lobby) return
@@ -114,9 +97,7 @@ export function QuizLobbyRoute(): ReactNode {
       <PageHeader
         eyebrow="Phòng Quiz · Sảnh chờ"
         title={lobby.title}
-        subtitle={`PIN ${lobby.pin} · ${lobby.playerCount}${capacityLabel} người chơi · ${
-          lobby.proctoringEnabled ? 'có giám sát camera' : 'không giám sát camera'
-        }`}
+        subtitle={`PIN ${lobby.pin} · ${lobby.playerCount}/20 người chơi`}
         meta={
           <>
             <Badge tone="neutral" appearance="outline">
@@ -201,7 +182,6 @@ export function QuizLobbyRoute(): ReactNode {
             </p>
             <ul className="mt-3 flex flex-col gap-1.5 text-nq-xs text-nq-text-tertiary">
               <li>· Cần ít nhất 2 người chơi đang kết nối.</li>
-              <li>· Camera không phải điều kiện bắt đầu.</li>
               <li>· Host không chơi vẫn tính là người điều khiển phòng.</li>
             </ul>
             {!isHost ? (
@@ -210,41 +190,6 @@ export function QuizLobbyRoute(): ReactNode {
               </p>
             ) : null}
           </Card>
-
-          {lobby.proctoringEnabled ? (
-            <Card padding="md">
-              <CardHeader
-                icon={<ShieldCheck size={18} aria-hidden="true" />}
-                title="Giám sát camera"
-                description="Phòng này bật giám sát camera. Không thu microphone; cảnh báo có thể được lưu trên máy host."
-              />
-              {issues.length > 0 ? (
-                <div className="mt-3 rounded-nq-md border border-nq-warning-border bg-nq-warning-soft px-3 py-2">
-                  <p className="text-nq-xs font-semibold text-nq-warning">
-                    Camera chưa sẵn sàng ở {issues.length} người chơi
-                  </p>
-                  <ul className="mt-1 flex flex-col gap-0.5 text-nq-xs text-nq-text-secondary">
-                    {issues.map((issue) => (
-                      <li key={issue.username}>
-                        {issue.username}: {issue.label}
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="mt-1.5 text-nq-xs font-medium text-nq-text-secondary">
-                    Đây chỉ là cảnh báo — host vẫn bắt đầu phòng được (D-002).
-                  </p>
-                </div>
-              ) : (
-                <p className="mt-3 text-nq-xs text-nq-text-tertiary">
-                  Chưa có cảnh báo camera nào. Trạng thái camera chỉ để tham khảo.
-                </p>
-              )}
-              {/* Camera/proctoring: consent của người chơi, hoặc lối vào bảng giám sát của host. */}
-              <div data-nq-proctor-slot="lobby" aria-label="Khu vực camera giám sát" className="mt-3">
-                <ProctorLobbyPanel lobby={lobby} />
-              </div>
-            </Card>
-          ) : null}
         </div>
 
         <Card padding="none">
@@ -252,13 +197,12 @@ export function QuizLobbyRoute(): ReactNode {
             <CardHeader
               icon={<Users size={18} aria-hidden="true" />}
               title={`Thành viên (${lobby.members.length})`}
-              description="Trạng thái camera của người khác chỉ hiển thị với host hoặc chính người đó."
+              description="Danh sách người chơi và trạng thái kết nối trong phòng."
             />
           </div>
 
           <ul className="mt-4 flex flex-col border-t border-nq-border-subtle">
             {lobby.members.map((member) => {
-              const label = cameraLabel(member.cameraStatus)
               const isMe = player?.id === member.userId
               return (
                 <li
@@ -295,16 +239,6 @@ export function QuizLobbyRoute(): ReactNode {
                       >
                         {member.connected ? 'Trực tuyến' : 'Mất kết nối'}
                       </Badge>
-                      {lobby.proctoringEnabled && label ? (
-                        <Badge tone={CHIP_TONE[cameraTone(member.cameraStatus)]} appearance="soft">
-                          {label}
-                        </Badge>
-                      ) : null}
-                      {member.warningCount > 0 ? (
-                        <Badge tone="warning" appearance="soft">
-                          {member.warningCount} cảnh báo
-                        </Badge>
-                      ) : null}
                     </span>
                   </span>
                 </li>

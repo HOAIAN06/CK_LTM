@@ -1,16 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { QuizLobbyData, QuizLobbyPlayer } from '@shared/protocol'
 import {
-  cameraIssues,
-  cameraLabel,
-  cameraTone,
   canHostStart,
   cancelReasonNotice,
   connectedPlayerCount,
-  isCameraProblem,
   lobbyStatusText,
   parseDurationMinutes,
-  proctoringHostConflict,
   sanitizePinInput,
   validateCreateRoom,
   validatePin
@@ -23,9 +18,6 @@ function member(overrides: Partial<QuizLobbyPlayer> = {}): QuizLobbyPlayer {
     host: false,
     playing: true,
     connected: true,
-    cameraStatus: 'NOT_REQUIRED',
-    calibrationStatus: 'NOT_REQUIRED',
-    warningCount: 0,
     ...overrides
   }
 }
@@ -37,7 +29,6 @@ function lobby(overrides: Partial<QuizLobbyData> = {}): QuizLobbyData {
     hostUsername: 'an',
     currentUserHost: true,
     hostPlays: true,
-    proctoringEnabled: false,
     started: false,
     playerCount: 2,
     members: [
@@ -75,24 +66,10 @@ describe('canHostStart', () => {
     ).toBe(false)
     expect(canHostStart(null, false)).toBe(false)
   })
-
-  it('never gates start on camera state (D-002 / D-005)', () => {
-    const cameraBroken = lobby({
-      proctoringEnabled: true,
-      hostPlays: false,
-      members: [
-        member({ userId: 1, username: 'an', host: true, playing: false, cameraStatus: 'NOT_APPLICABLE' }),
-        member({ userId: 2, username: 'binh', cameraStatus: 'DENIED' }),
-        member({ userId: 3, username: 'chi', cameraStatus: 'FAILED' })
-      ]
-    })
-    expect(canHostStart(cameraBroken, false)).toBe(true)
-    expect(lobbyStatusText(cameraBroken, false)).toContain('vẫn có thể bắt đầu')
-  })
 })
 
 describe('lobbyStatusText', () => {
-  it('explains the missing players, the camera warnings and the waiting state', () => {
+  it('explains the missing players, ready state and waiting state', () => {
     expect(
       lobbyStatusText(lobby({ members: [member({ userId: 1, host: true })] }), false)
     ).toContain('ít nhất 2 người chơi')
@@ -102,52 +79,6 @@ describe('lobbyStatusText', () => {
       'Đang chờ host bắt đầu...'
     )
     expect(lobbyStatusText(lobby(), true)).toBe('Đang bắt đầu phòng...')
-
-    const allReady = lobby({
-      proctoringEnabled: true,
-      members: [
-        member({ userId: 1, cameraStatus: 'NOT_APPLICABLE' }),
-        member({ userId: 2, cameraStatus: 'READY' })
-      ]
-    })
-    expect(lobbyStatusText(allReady, false)).toContain('đã sẵn sàng')
-
-    const initializing = lobby({
-      proctoringEnabled: true,
-      members: [member({ userId: 1 }), member({ userId: 2, cameraStatus: 'INITIALIZING' })]
-    })
-    expect(lobbyStatusText(initializing, false)).toContain('đang khởi tạo')
-  })
-})
-
-describe('camera helpers', () => {
-  it('maps statuses to Vietnamese labels and tones', () => {
-    expect(cameraLabel('READY')).toBe('Camera sẵn sàng')
-    expect(cameraLabel('DENIED')).toBe('Từ chối camera')
-    expect(cameraLabel('NOT_REQUIRED')).toBeNull()
-    expect(cameraLabel('NOT_APPLICABLE')).toBeNull()
-
-    expect(cameraTone('READY')).toBe('success')
-    expect(cameraTone('INITIALIZING')).toBe('warning')
-    expect(cameraTone('LOST')).toBe('danger')
-    expect(cameraTone(null)).toBe('neutral')
-
-    expect(isCameraProblem('FAILED')).toBe(true)
-    expect(isCameraProblem('READY')).toBe(false)
-  })
-
-  it('lists members whose camera is failing, for the host warning', () => {
-    const issues = cameraIssues(
-      lobby({
-        proctoringEnabled: true,
-        members: [
-          member({ userId: 1, username: 'an' }),
-          member({ userId: 2, username: 'binh', cameraStatus: 'DENIED' }),
-          member({ userId: 3, username: 'chi', cameraStatus: 'READY' })
-        ]
-      })
-    )
-    expect(issues).toEqual([{ username: 'binh', label: 'Từ chối camera' }])
   })
 })
 
@@ -172,27 +103,20 @@ describe('form validation', () => {
     expect(parseDurationMinutes('1.5')).toBeNull()
   })
 
-  it('blocks proctoring + hostPlays with an explanation', () => {
-    expect(proctoringHostConflict(true, true)).toContain('giám sát camera')
-    expect(proctoringHostConflict(true, false)).toBeNull()
-    expect(proctoringHostConflict(false, true)).toBeNull()
-
+  it('validates quizSetId and durationMinutes', () => {
     const errors = validateCreateRoom({
       quizSetId: null,
       durationMinutes: '20',
-      hostPlays: true,
-      proctoringEnabled: true
+      hostPlays: true
     })
     expect(errors.quizSet).toBeTruthy()
     expect(errors.durationMinutes).toContain('1 đến 15')
-    expect(errors.conflict).toBeTruthy()
 
     expect(
       validateCreateRoom({
         quizSetId: 4,
         durationMinutes: '5',
-        hostPlays: true,
-        proctoringEnabled: false
+        hostPlays: true
       })
     ).toEqual({})
   })

@@ -38,8 +38,7 @@ const ROOM: QuizRoomContext = {
   title: 'Luyện N5',
   durationSeconds: 300,
   playing: true,
-  host: false,
-  proctoringEnabled: false
+  host: false
 }
 
 const QUESTION: QuizQuestionData = {

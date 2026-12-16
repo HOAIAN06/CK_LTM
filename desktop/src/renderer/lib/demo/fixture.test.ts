@@ -265,13 +265,13 @@ describe('social payloads', () => {
 })
 
 describe('quiz lobby payloads', () => {
-  it('creates a lobby with three members, one camera DENIED, without blocking start', async () => {
+  it('creates a lobby with three members and at least two connected players', async () => {
     const bridge = createDemoBridge()
     const events = listen(bridge)
 
     await bridge.send({
       type: 'QUIZ_ROOM_CREATE',
-      payload: { quizSetId: 4, durationMinutes: 5, hostPlays: false, proctoringEnabled: true }
+      payload: { quizSetId: 4, durationMinutes: 5, hostPlays: false }
     })
     await flush(950)
 
@@ -283,19 +283,13 @@ describe('quiz lobby payloads', () => {
     const lobby = created.payload.lobby
     expect(lobby.members).toHaveLength(3)
     expect(lobby.currentUserHost).toBe(true)
-    expect(lobby.proctoringEnabled).toBe(true)
     expect(lobby.hostPlays).toBe(false)
-    expect(lobby.members.some((member) => member.cameraStatus === 'DENIED')).toBe(true)
 
-    // 2 người chơi đang kết nối → host bắt đầu được dù có camera DENIED.
     const connectedPlayers = lobby.members.filter((member) => member.playing && member.connected)
     expect(connectedPlayers.length).toBeGreaterThanOrEqual(2)
 
-    // Sau đó có một QUIZ_LOBBY_UPDATE (camera mở xong) nhưng DENIED vẫn còn.
     const update = messages.find((message) => message.type === 'QUIZ_LOBBY_UPDATE')
     expect(update?.type).toBe('QUIZ_LOBBY_UPDATE')
-    if (update?.type !== 'QUIZ_LOBBY_UPDATE') return
-    expect(update.payload.members.some((member) => member.cameraStatus === 'DENIED')).toBe(true)
   })
 
   it('joins as a normal player with a different host', async () => {
@@ -304,7 +298,7 @@ describe('quiz lobby payloads', () => {
     await bridge.send({ type: 'QUIZ_ROOM_JOIN', payload: { pin: '246810' } })
     await flush()
 
-    const lobby = demoLobby({ viewerIsHost: false, hostPlays: true, proctoringEnabled: false })
+    const lobby = demoLobby({ viewerIsHost: false, hostPlays: true })
     expect(lobby.currentUserHost).toBe(false)
     expect(lobby.members.find((member) => member.host)?.username).toBe('khoa_tran')
     expect(lobby.members.some((member) => member.userId === DEMO_PLAYER.id)).toBe(true)
@@ -319,7 +313,7 @@ describe('quiz lobby payloads', () => {
 
     await bridge.send({
       type: 'QUIZ_ROOM_CREATE',
-      payload: { quizSetId: 4, durationMinutes: 3, hostPlays: true, proctoringEnabled: false }
+      payload: { quizSetId: 4, durationMinutes: 3, hostPlays: true }
     })
     await flush()
     await bridge.send({ type: 'QUIZ_ROOM_START', payload: '' })

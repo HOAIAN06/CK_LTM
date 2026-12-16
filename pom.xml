@@ -20,28 +20,6 @@
 
     <dependencies>
         <dependency>
-            <groupId>org.bytedeco</groupId><artifactId>javacv</artifactId><version>1.5.14</version>
-        </dependency>
-        <dependency>
-            <groupId>org.bytedeco</groupId><artifactId>opencv</artifactId><version>4.14.0-1.5.14</version>
-        </dependency>
-        <dependency>
-            <groupId>org.bytedeco</groupId><artifactId>opencv</artifactId><version>4.14.0-1.5.14</version>
-            <classifier>windows-x86_64</classifier>
-        </dependency>
-        <dependency>
-            <groupId>org.bytedeco</groupId><artifactId>openblas</artifactId><version>0.3.34-1.5.14</version>
-            <classifier>windows-x86_64</classifier>
-        </dependency>
-        <dependency>
-            <groupId>org.bytedeco</groupId><artifactId>ffmpeg</artifactId><version>8.1.2-1.5.14</version>
-        </dependency>
-        <dependency>
-            <groupId>org.bytedeco</groupId><artifactId>ffmpeg</artifactId><version>8.1.2-1.5.14</version>
-            <classifier>windows-x86_64</classifier>
-        </dependency>
-
-        <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
             <version>2.18.3</version>
@@ -106,7 +84,7 @@
                             <rules>
                                 <requireJavaVersion>
                                     <version>[21,22)</version>
-                                    <message>NihongoQuest cần JDK 21; OpenCV camera không tương thích với JDK khác.</message>
+                                    <message>NihongoQuest cần JDK 21.</message>
                                 </requireJavaVersion>
                             </rules>
                         </configuration>
@@ -143,23 +121,6 @@
     </build>
 
     <profiles>
-        <profile>
-            <id>linux-x86_64</id>
-            <dependencies>
-                <dependency>
-                    <groupId>org.bytedeco</groupId><artifactId>opencv</artifactId><version>4.14.0-1.5.14</version>
-                    <classifier>linux-x86_64</classifier>
-                </dependency>
-                <dependency>
-                    <groupId>org.bytedeco</groupId><artifactId>openblas</artifactId><version>0.3.34-1.5.14</version>
-                    <classifier>linux-x86_64</classifier>
-                </dependency>
-                <dependency>
-                    <groupId>org.bytedeco</groupId><artifactId>ffmpeg</artifactId><version>8.1.2-1.5.14</version>
-                    <classifier>linux-x86_64</classifier>
-                </dependency>
-            </dependencies>
-        </profile>
         <profile>
             <id>server-dashboard</id>
             <build>

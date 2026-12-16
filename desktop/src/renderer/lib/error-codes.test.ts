@@ -41,7 +41,6 @@ describe('describeErrorCode', () => {
     expect(describeErrorCode('NOT_QUIZ_HOST').title).toContain('host')
     expect(describeErrorCode('INVITE_EXPIRED').title).toContain('hết hạn')
     expect(describeErrorCode('NOT_ENOUGH_PLAYERS').title).toContain('đủ người')
-    expect(describeErrorCode('PROCTORING_HOST_CANNOT_PLAY').title).toContain('giám sát')
   })
 
   it('falls back safely for unknown or malformed codes', () => {    const unknown = describeErrorCode('SOMETHING_NEW')

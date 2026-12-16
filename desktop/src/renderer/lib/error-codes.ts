@@ -191,7 +191,7 @@ const COPY: Record<string, ErrorCopy> = {
   },
   ROOM_FULL: {
     title: 'Phòng đã đủ người',
-    description: 'Phòng giám sát tối đa 6 người chơi, phòng thường tối đa 20.'
+    description: 'Phòng Quiz tối đa 20 người chơi.'
   },
   NOT_ENOUGH_PLAYERS: {
     title: 'Chưa đủ người chơi để bắt đầu',
@@ -205,29 +205,9 @@ const COPY: Record<string, ErrorCopy> = {
     title: 'Bạn không còn ở trong phòng',
     description: 'Phòng có thể đã kết thúc hoặc bạn đã rời trước đó.'
   },
-  PROCTORING_HOST_CANNOT_PLAY: {
-    title: 'Host không chơi được khi bật giám sát',
-    description: 'Bỏ "Host cũng chơi" hoặc tắt giám sát camera rồi tạo lại phòng.'
-  },
-  PROCTORING_NOT_ENABLED: {
-    title: 'Phòng này không bật giám sát',
-    description: 'Không có báo cáo camera nào được nhận.'
-  },
-  NOT_PROCTORED_PLAYER: {
-    title: 'Bạn không thuộc diện bị giám sát',
-    description: 'Chỉ người chơi không phải host trong phòng bật giám sát mới báo cáo được.'
-  },
   ROOM_NOT_RUNNING: {
     title: 'Phòng chưa chạy',
     description: 'Thao tác này chỉ hợp lệ khi phòng đang thi.'
-  },
-  BAD_PROCTOR_STATUS: {
-    title: 'Trạng thái camera không hợp lệ',
-    description: 'Bản ghi trạng thái thiếu trường hoặc dùng trạng thái không gửi được.'
-  },
-  BAD_PROCTOR_EVENT: {
-    title: 'Sự kiện giám sát không hợp lệ',
-    description: 'Sự kiện thiếu trường bắt buộc hoặc quá thời lượng cho phép.'
   },
   PIN_UNAVAILABLE: {
     title: 'Không cấp được PIN',

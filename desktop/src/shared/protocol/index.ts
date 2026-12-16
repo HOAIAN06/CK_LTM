@@ -3,7 +3,7 @@
  *
  * Everything here is either:
  *  - a compile-time type, or
- *  - a runtime helper with no Node/Electron dependency (`codec`, media constants, type guards).
+ *  - a runtime helper with no Node/Electron dependency (`codec`, type guards).
  *
  * The TCP framer lives in `src/main/net/frame-reader.ts` because it uses `node:buffer` and is
  * only ever needed by the main process.
@@ -15,4 +15,3 @@
 export * from './message-types'
 export * from './payloads'
 export * from './codec'
-export * from './media'

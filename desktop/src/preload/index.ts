@@ -7,10 +7,7 @@
  * - Mỗi lời gọi là một hàm có kiểu rõ ràng, không phải một kênh IPC tự do.
  * - Không xử lý nghiệp vụ: chỉ chuyển tiếp tới main process đã được kiểm tra.
  * - **Chỉ expose những gì main đã có handler**: `connect`, `disconnect`, `send`, `getStatus`,
- *   `onEvent`, `app`, và (từ giai đoạn camera) `media` — xem `./media.ts`. Handler media nằm ở
- *   `src/main/ipc/register-media-handlers.ts`; nếu `src/main/index.ts` chưa gọi
- *   `registerMediaHandlers()` thì mọi lệnh media trả `{ ok:false, error:'MEDIA_UNAVAILABLE' }`
- *   (fail closed) chứ không ném lỗi kỹ thuật vào UI.
+ *   `onEvent`, `app`.
  *
  * File chạy trong sandbox (webPreferences.sandbox = true), nên chỉ những module
  * Electron cho phép mới tồn tại; mọi import khác sẽ làm preload chết ngay.
@@ -27,8 +24,6 @@ import {
   type NqResult,
   type OutboundMessage
 } from '@shared/ipc'
-import type { NqMediaApi } from '@shared/media-ipc'
-import { createMediaBridge } from './media'
 
 const APP_VERSION_ARG = '--nq-app-version='
 const APP_PACKAGED_ARG = '--nq-app-packaged='
@@ -59,7 +54,7 @@ function subscribe<T>(channel: string, listener: (payload: T) => void): () => vo
   }
 }
 
-const bridge: NqBridge & { media: NqMediaApi } = {
+const bridge: NqBridge = {
   connect(options: ConnectOptions): Promise<NqResult> {
     return ipcRenderer.invoke(IPC_CHANNELS.connect, options)
   },
@@ -79,11 +74,6 @@ const bridge: NqBridge & { media: NqMediaApi } = {
   onEvent(listener: (event: NqEvent) => void): () => void {
     return subscribe<NqEvent>(IPC_CHANNELS.event, listener)
   },
-
-  // `window.nq.media` — additive so với hợp đồng Phase 2; renderer đọc qua
-  // `readMediaBridge()` vì `NqBridge` (shared/ipc.ts, architecture sở hữu) chưa khai báo field
-  // này. Runtime luôn có mặt; main fail closed bằng `MEDIA_UNAVAILABLE` nếu chưa nối handler.
-  media: createMediaBridge(),
 
   app: appInfo
 }

@@ -12,7 +12,6 @@ và client JavaFX vẫn giữ nguyên và chạy độc lập (xem `README.md` �
 
 - Node.js 20.19+ hoặc 22.12+ (đã kiểm chứng với Node 26).
 - Java server của repo chạy ở `localhost:5000` (hoặc IP LAN của máy server).
-- Windows 10/11 cho kiểm thử camera/proctoring thật.
 
 ## Chạy trên Windows
 

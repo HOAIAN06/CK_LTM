@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <?import javafx.scene.control.*?>
-<?import javafx.scene.image.*?>
 <?import javafx.scene.layout.*?>
 
 <BorderPane styleClass="root,app-shell"
@@ -45,30 +44,13 @@
 
                 <VBox spacing="10" prefWidth="330" maxWidth="330"
                       styleClass="lobby-side-panel">
-                    <VBox fx:id="cameraPanel" spacing="8" visible="false" managed="false"
-                          styleClass="lobby-camera-card">
-                        <Label text="CAMERA CỦA BẠN" styleClass="camera-caption"/>
-                        <StackPane styleClass="camera-preview-shell">
-                            <ImageView fx:id="cameraPreview" fitWidth="286" fitHeight="215"
-                                       preserveRatio="true" smooth="true"/>
-                        </StackPane>
-                        <Button fx:id="retryCameraButton" text="Thử bật camera lại"
-                                visible="false" managed="false" onAction="#onRetryCamera"
-                                maxWidth="Infinity" styleClass="secondary-button"/>
-                    </VBox>
-
                     <VBox spacing="8" styleClass="lobby-info-card">
                         <Label text="THÔNG TIN PHÒNG" styleClass="lobby-section-title"/>
                         <Label text="• Host bắt đầu khi có ít nhất 2 người chơi đang kết nối."
                                wrapText="true" styleClass="lobby-info-line"/>
-                        <Label text="• Phòng giám sát tối đa 6 người; phòng thường tối đa 20."
-                               wrapText="true" styleClass="lobby-info-line"/>
-                        <Label text="• Camera lỗi không chặn việc tham gia hoặc bắt đầu."
+                        <Label text="• Phòng Quiz hỗ trợ tối đa 20 người chơi cùng lúc."
                                wrapText="true" styleClass="lobby-info-line"/>
                     </VBox>
-
-                    <Label fx:id="proctoringLabel" visible="false" managed="false"
-                           wrapText="true" styleClass="proctoring-note"/>
                     <Region VBox.vgrow="ALWAYS"/>
                 </VBox>
             </HBox>

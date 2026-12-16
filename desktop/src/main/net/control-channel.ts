@@ -7,7 +7,7 @@
  * This module is a transport, not a game client:
  *  - it never interprets payloads and never decides gameplay state (the Java server does);
  *  - it does not auto-reconnect (the renderer decides, with visible status);
- *  - it never logs credentials, PINs or media tickets. Payload bytes never appear in errors.
+ *  - it never logs credentials or PINs. Payload bytes never appear in errors.
  *
  * The renderer must not import this file: `node:net` lives in the main process, and the
  * renderer only sees `window.nq` from the preload bridge.

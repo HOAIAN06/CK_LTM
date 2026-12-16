@@ -110,17 +110,11 @@ const PATH_ALIASES: ReadonlyMap<string, NavId> = new Map([
   ['/sets/editor', 'sets']
 ])
 
-/** Route có tham số: tiền tố → mục điều hướng (bảng giám sát thuộc mục Phòng Quiz). */
-const PATH_PREFIX_ALIASES: ReadonlyArray<readonly [string, NavId]> = [['/proctor/', 'quiz']]
-
 /** `/ranked` → `ranked`; đường dẫn lạ rơi về `home` (không có mục nào sáng sai). */
 export function navIdForPath(pathname: string): NavId {
   const normalized = pathname.length > 1 && pathname.endsWith('/') ? pathname.slice(0, -1) : pathname
   const alias = PATH_ALIASES.get(normalized)
   if (alias) return alias
-  for (const [prefix, id] of PATH_PREFIX_ALIASES) {
-    if (normalized.startsWith(prefix)) return id
-  }
   const id = NAV_BY_PATH.get(normalized)
   return (id as NavId | undefined) ?? 'home'
 }

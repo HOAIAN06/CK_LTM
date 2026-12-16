@@ -3,14 +3,12 @@ package com.nihongoquest.client.quiz;
 import com.nihongoquest.client.ClientApp;
 import com.nihongoquest.client.layout.NavigationGuard;
 import com.nihongoquest.client.network.GameClient;
-import com.nihongoquest.client.proctor.CapturedFrame;
 import com.nihongoquest.common.protocol.Message;
 import com.nihongoquest.common.protocol.Payloads;
 import com.nihongoquest.ui.Icons;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.collections.FXCollections;
-import javafx.embed.swing.SwingFXUtils;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
@@ -19,22 +17,17 @@ import javafx.scene.control.ButtonType;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
-import javafx.scene.image.Image;
-import javafx.scene.image.ImageView;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
-import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.util.Duration;
 
 import java.util.Locale;
 import java.util.Optional;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.logging.Logger;
 
 import static com.nihongoquest.common.logging.RuntimeLog.maskPin;
@@ -50,18 +43,12 @@ public class QuizLobbyController implements NavigationGuard {
     @FXML private ListView<Payloads.QuizLobbyPlayer> playerList;
     @FXML private Button startButton;
     @FXML private Button leaveButton;
-    @FXML private Button retryCameraButton;
-    @FXML private Label proctoringLabel;
-    @FXML private ImageView cameraPreview;
-    @FXML private VBox cameraPanel;
 
     private ClientApp app;
     private GameClient gameClient;
     private boolean host;
     private boolean startRequestPending;
     private Payloads.QuizLobbyData currentLobby;
-    private final AtomicReference<Image> latestPreview = new AtomicReference<>();
-    private final AtomicBoolean previewPaintPending = new AtomicBoolean();
 
     @FXML
     private void initialize() {
@@ -78,7 +65,6 @@ public class QuizLobbyController implements NavigationGuard {
         gameClient.setMessageHandler(message -> Platform.runLater(() -> handleMessage(message)));
         gameClient.setConnectionErrorHandler(error -> Platform.runLater(() -> showError(error)));
         updateLobby(lobby);
-        configureCameraPreview(lobby);
     }
 
     @FXML
@@ -107,13 +93,7 @@ public class QuizLobbyController implements NavigationGuard {
         leaveButton.setDisable(true);
         if (host) gameClient.cancelQuizRoom();
         else gameClient.leaveQuizRoom();
-        app.getProctoringCoordinator().stopRoom();
         app.showHome();
-    }
-
-    @FXML
-    private void onRetryCamera() {
-        app.getProctoringCoordinator().requestCameraConsent(true);
     }
 
     @FXML
@@ -137,7 +117,7 @@ public class QuizLobbyController implements NavigationGuard {
             case QUIZ_ROOM_START -> app.showQuizBattle(Payloads.fromJson(
                     message.getPayload(), Payloads.QuizRoomStarted.class));
             case QUIZ_QUESTION, QUIZ_LEADERBOARD -> gameClient.redispatch(message);
-            case QUIZ_ROOM_CANCEL -> { app.getProctoringCoordinator().stopRoom(); app.showHome(); }
+            case QUIZ_ROOM_CANCEL -> app.showHome();
             case QUIZ_ERROR -> {
                 startRequestPending = false;
                 if (currentLobby != null) {
@@ -155,79 +135,19 @@ public class QuizLobbyController implements NavigationGuard {
     private void updateLobby(Payloads.QuizLobbyData lobby) {
         currentLobby = lobby;
         host = lobby.currentUserHost();
-        app.getProctoringCoordinator().enterLobby(lobby);
         pinLabel.setText(lobby.pin());
         titleLabel.setText(lobby.title());
-        boolean monitored = lobby.proctoringEnabled();
-        countLabel.setText(lobby.playerCount() + (monitored ? "/6" : "/20") + " người chơi");
+        countLabel.setText(lobby.playerCount() + "/20 người chơi");
         playerList.setItems(FXCollections.observableArrayList(lobby.members()));
         startButton.setVisible(host);
         startButton.setManaged(host);
         startButton.setDisable(!QuizRoomUi.canHostStart(lobby, startRequestPending));
         leaveButton.setText(host ? "Hủy phòng" : "Rời phòng");
-        proctoringLabel.setVisible(monitored);
-        proctoringLabel.setManaged(monitored);
-        proctoringLabel.setText(monitored
-                ? "Phòng này đang bật giám sát camera. Không thu microphone; cảnh báo có thể được lưu trên máy host."
-                : "");
-        retryCameraButton.setVisible(monitored && !host);
-        retryCameraButton.setManaged(monitored && !host);
         statusLabel.setText(QuizRoomUi.lobbyStatus(lobby, startRequestPending));
         statusLabel.getStyleClass().removeAll("status-success", "status-error");
         LOGGER.info(() -> "quiz_lobby_updated pin=" + maskPin(lobby.pin())
                 + " host=" + host
-                + " connectedPlayers=" + QuizRoomUi.connectedPlayerCount(lobby.members())
-                + " proctoring=" + monitored);
-    }
-
-    private void configureCameraPreview(Payloads.QuizLobbyData lobby) {
-        boolean showLocalCamera = lobby.proctoringEnabled() && !lobby.currentUserHost();
-        cameraPanel.setVisible(showLocalCamera);
-        cameraPanel.setManaged(showLocalCamera);
-        cameraPreview.setVisible(showLocalCamera);
-        cameraPreview.setManaged(showLocalCamera);
-        if (!showLocalCamera) {
-            cameraPreview.setImage(null);
-            return;
-        }
-        app.getProctoringCoordinator().setPreviewListener(this::onPreviewFrame);
-        CapturedFrame current = app.getProctoringCoordinator().getLatestFrame();
-        if (current != null) onPreviewFrame(current);
-    }
-
-    /** Convert off the JavaFX thread and only queue the newest image for painting. */
-    private void onPreviewFrame(CapturedFrame frame) {
-        latestPreview.set(SwingFXUtils.toFXImage(frame.image(), null));
-        schedulePreviewPaint();
-    }
-
-    private void schedulePreviewPaint() {
-        if (previewPaintPending.compareAndSet(false, true)) {
-            Platform.runLater(this::paintLatestPreview);
-        }
-    }
-
-    private void paintLatestPreview() {
-        Image image = latestPreview.getAndSet(null);
-        if (image != null) cameraPreview.setImage(image);
-        previewPaintPending.set(false);
-        if (latestPreview.get() != null) schedulePreviewPaint();
-    }
-
-    private String cameraStatusText(Payloads.QuizLobbyPlayer item) {
-        if (item.cameraStatus() == null || item.cameraStatus() == Payloads.CameraStatus.NOT_REQUIRED
-                || item.cameraStatus() == Payloads.CameraStatus.NOT_APPLICABLE) return "";
-        return "Camera: " + switch (item.cameraStatus()) {
-            case READY -> "Sẵn sàng";
-            case INITIALIZING -> "Đang mở";
-            case DENIED -> "Từ chối";
-            case NOT_FOUND -> "Không tìm thấy";
-            case LOST -> "Mất tín hiệu";
-            case BLOCKED -> "Bị che";
-            case FAILED -> "Lỗi";
-            case STOPPED -> "Đã dừng";
-            default -> item.cameraStatus().name();
-        };
+                + " connectedPlayers=" + QuizRoomUi.connectedPlayerCount(lobby.members()));
     }
 
     private static Label chip(String text) {
@@ -238,7 +158,7 @@ public class QuizLobbyController implements NavigationGuard {
 
     private static void setChipStyle(Label label, String styleClass) {
         label.getStyleClass().removeAll("chip-role-player", "chip-role-controller",
-                "chip-online", "chip-offline", "chip-camera-ok", "chip-camera-warn");
+                "chip-online", "chip-offline");
         label.getStyleClass().add(styleClass);
     }
 
@@ -247,7 +167,7 @@ public class QuizLobbyController implements NavigationGuard {
                 ? "?" : username.substring(0, 1).toUpperCase(Locale.ROOT);
     }
 
-    /** Render mỗi thành viên thành player card có avatar, vai trò và chip camera. */
+    /** Render mỗi thành viên thành player card có avatar và vai trò. */
     private final class PlayerCell extends ListCell<Payloads.QuizLobbyPlayer> {
         private final Label avatarLabel = new Label();
         private final StackPane avatar = new StackPane(avatarLabel);
@@ -255,9 +175,7 @@ public class QuizLobbyController implements NavigationGuard {
         private final Label hostChip = chip("HOST");
         private final Label roleChip = chip("");
         private final Label onlineChip = chip("");
-        private final Label cameraChip = chip("");
-        private final FlowPane chips = new FlowPane(6, 4, hostChip, roleChip,
-                onlineChip, cameraChip);
+        private final FlowPane chips = new FlowPane(6, 4, hostChip, roleChip, onlineChip);
         private final VBox identity = new VBox(4, nameLabel, chips);
         private final HBox layout = new HBox(12, avatar, identity);
 
@@ -299,15 +217,6 @@ public class QuizLobbyController implements NavigationGuard {
             setChipStyle(roleChip, item.playing() ? "chip-role-player" : "chip-role-controller");
             onlineChip.setText(item.connected() ? "Trực tuyến" : "Mất kết nối");
             setChipStyle(onlineChip, item.connected() ? "chip-online" : "chip-offline");
-            String camera = cameraStatusText(item);
-            boolean showCamera = !camera.isEmpty();
-            cameraChip.setVisible(showCamera);
-            cameraChip.setManaged(showCamera);
-            if (showCamera) {
-                cameraChip.setText(camera);
-                setChipStyle(cameraChip, item.cameraStatus() == Payloads.CameraStatus.READY
-                        ? "chip-camera-ok" : "chip-camera-warn");
-            }
             setGraphic(layout);
         }
     }

@@ -22,8 +22,6 @@ import { ResultRoute } from '../routes/result-route'
 import { QuizRoute } from '../routes/quiz-route'
 import { QuizLobbyRoute } from '../routes/quiz-lobby-route'
 import { QuizBattleRoute } from '../routes/quiz-battle-route'
-import { ProctorDashboardRoute } from '../routes/proctor-dashboard-route'
-import { ProctorSessionHost } from '../features/proctor'
 import { SetsRoute } from '../routes/sets-route'
 import { SetEditorRoute } from '../routes/set-editor-route'
 import { LeaderboardRoute } from '../routes/leaderboard-route'
@@ -58,16 +56,7 @@ export function App(): ReactNode {
         <Routes>
           <Route path="/login" element={<LoginRoute />} />
 
-          {/* `ProctorSessionHost` không render gì: nó giữ kênh media proctoring sống qua mọi
-              lần đổi route (ticket media dùng một lần, xem features/proctor/proctor-store.ts). */}
-          <Route
-            element={
-              <>
-                <AuthenticatedLayout />
-                <ProctorSessionHost />
-              </>
-            }
-          >
+          <Route element={<AuthenticatedLayout />}>
             <Route path="/" element={<HomeRoute />} />
             <Route path="/ranked" element={<MatchmakingRoute />} />
             <Route path="/battle" element={<BattleRoute />} />
@@ -75,7 +64,6 @@ export function App(): ReactNode {
             <Route path="/quiz" element={<QuizRoute />} />
             <Route path="/quiz/lobby" element={<QuizLobbyRoute />} />
             <Route path="/quiz/battle" element={<QuizBattleRoute />} />
-            <Route path="/proctor/:pin" element={<ProctorDashboardRoute />} />
             <Route path="/sets" element={<SetsRoute />} />
             <Route path="/sets/editor" element={<SetEditorRoute />} />
             <Route path="/leaderboard" element={<LeaderboardRoute />} />

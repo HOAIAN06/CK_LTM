@@ -33,7 +33,6 @@ import {
 import {
   Bell,
   BookOpen,
-  Camera,
   Check,
   ChevronRight,
   Clock,
@@ -440,7 +439,6 @@ export function DesignPreview({ theme: themeProp, onThemeChange }: DesignPreview
             </Demo>
             <Demo label="Icon button">
               <IconButton label="Sao chép PIN" icon={<Copy size={16} />} variant="secondary" />
-              <IconButton label="Bật camera" icon={<Camera size={16} />} />
               <IconButton label="Xóa" icon={<X size={16} />} variant="danger" />
               <IconButton label="Bảo mật" icon={<ShieldCheck size={16} />} size="lg" variant="primary" />
             </Demo>
@@ -488,8 +486,8 @@ export function DesignPreview({ theme: themeProp, onThemeChange }: DesignPreview
                 <Switch label="Giảm chuyển động" description="Tắt hiệu ứng chuyển cảnh và hiệu ứng điểm số." checked={motion} onCheckedChange={setMotion} />
                 <Switch label="Âm thanh" description="Ứng dụng không phát âm thanh theo quyết định D-015." checked={sounds} onCheckedChange={setSounds} />
                 <Checkbox
-                  label="Tôi đồng ý chia sẻ camera khi thi đấu"
-                  description="Camera lỗi không chặn việc tham gia phòng."
+                  label="Tôi đã sẵn sàng tham gia phòng thi"
+                  description="Đồng bộ trạng thái sẵn sàng với máy chủ."
                   checked={agree}
                   onChange={(event) => setAgree(event.target.checked)}
                 />
@@ -590,7 +588,7 @@ export function DesignPreview({ theme: themeProp, onThemeChange }: DesignPreview
                     {[
                       { name: 'Nguyễn Minh Anh', meta: 'Host · Hạng 12', status: 'online' as const },
                       { name: 'Trần Bảo Long', meta: 'Sẵn sàng', status: 'away' as const },
-                      { name: 'Lê Thu Hà', meta: 'Camera tắt', status: 'busy' as const },
+                      { name: 'Lê Thu Hà', meta: 'Đang làm bài', status: 'busy' as const },
                     ].map((player, index) => (
                       <div key={player.name} className="flex items-center gap-2.5">
                         <Avatar name={player.name} size="sm" status={player.status} />
@@ -687,8 +685,8 @@ export function DesignPreview({ theme: themeProp, onThemeChange }: DesignPreview
             />
             <ErrorBanner
               tone="warning"
-              title="Camera chưa sẵn sàng"
-              description="Bạn vẫn có thể vào phòng và thi đấu; proctoring sẽ ghi nhận thiếu video."
+              title="Kết nối không ổn định"
+              description="Ứng dụng đang đồng bộ lại trạng thái với máy chủ."
             />
             <ErrorBanner tone="info" title="Server là nguồn quyết định" description="Điểm, đáp án và thời gian do máy chủ tính; giao diện chỉ hiển thị." />
           </Section>

@@ -9,11 +9,7 @@
  *
  * Quy tắc khi sửa hợp đồng:
  * 1. Sửa `src/shared/ipc.ts` (architecture sở hữu).
- * 2. Nếu là thay đổi breaking, cập nhật `docs/desktop/architecture.md` và báo orchestrator
- *    để renderer/camera cập nhật theo.
- *
- * Lưu ý: `MediaFrame`/`MediaFrameMeta`/`NqMediaBridge` được export để giai đoạn camera dùng,
- * nhưng `NqBridge` **không** có `media` — xem lý do trong `src/shared/ipc.ts`.
+ * 2. Nếu là thay đổi breaking, cập nhật `docs/desktop/architecture.md`.
  */
 export type {
   AppInfo,
@@ -21,12 +17,9 @@ export type {
   ConnectionState,
   ConnectionStatus,
   IpcChannel,
-  MediaFrame,
-  MediaFrameMeta,
   NqBridge,
   NqErrorCode,
   NqEvent,
-  NqMediaBridge,
   NqPlatform,
   NqResult,
   OutboundMessage,

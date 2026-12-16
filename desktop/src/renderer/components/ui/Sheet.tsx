@@ -29,7 +29,7 @@ const SIZE = {
 
 /**
  * Slide-over panel for contextual detail (player profile, quiz question
- * preview, camera detail). Same keyboard contract as `Dialog`: focus trap,
+ * preview, player detail). Same keyboard contract as `Dialog`: focus trap,
  * Escape, restore focus. Rendered as a complementary surface, not a modal for
  * destructive decisions.
  */

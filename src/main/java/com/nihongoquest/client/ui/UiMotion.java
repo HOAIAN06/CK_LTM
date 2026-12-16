@@ -14,7 +14,7 @@ import javafx.util.Duration;
 
 /**
  * Hệ thống chuyển động ngắn, không chặn JavaFX Application Thread và không ảnh hưởng
- * logic gameplay, camera capture hay network.
+ * logic gameplay hay network.
  *
  * Nguyên tắc:
  * - Ưu tiên JavaFX Animation API có sẵn; không thêm thư viện ngoài.

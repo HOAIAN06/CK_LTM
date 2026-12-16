@@ -1,5 +1,23 @@
 # TASKS — Backlog triển khai
 
+## P7 — Gỡ bỏ hoàn toàn camera / giám sát / nhận diện khuôn mặt (D-025)
+
+- [x] Xóa toàn bộ `client/proctor/`, `server/media/`, `common/media/`, `ProctorDashboardController`, `proctor-dashboard.fxml`, 5 model ONNX và license liên quan.
+- [x] Xóa `PROCTOR_*` message types, `DEFAULT_MEDIA_PORT`, các field proctoring khỏi `Payloads`, `QuizRoom`, `QuizRoomManager`, `GameServer`, `ServerRequestRouter`, `GameClient`.
+- [x] Xóa UI camera/giám sát khỏi Quiz Menu, Quiz Lobby, Quiz Battle, Home, CSS và `Icons.CAMERA`.
+- [x] Xóa dependency `javacv`, `opencv`, `openblas`, `ffmpeg` và profile `linux-x86_64` khỏi `pom.xml`.
+- [x] Xóa toàn bộ proctoring/camera/media khỏi Electron desktop (`desktop/`) và `docs/desktop/proctoring.md`, `docs/proctoring.md`.
+- [x] Kiểm thử: `mvnw.cmd clean test` (121 test pass) và `desktop/` (`typecheck`, 380 vitest pass, `build` pass).
+
+## P6 — Âm thanh gameplay (D-024)
+
+- [x] Thêm `GameSound` sinh PCM runtime bằng `javax.sound.sampled`, phát ngoài JavaFX thread.
+- [x] Ranked 1v1: âm đúng/sai/hết giờ, tích tắc 5 giây cuối, thắng/thua/hòa ở màn kết quả.
+- [x] Quiz Room: âm đúng/sai/hết giờ, tích tắc 5 giây cuối, thắng/thua/hòa cho người chơi.
+- [x] Test `GameSoundTest` cho PCM, độ dài, cache, chế độ tắt.
+- [ ] Nghe thử thực tế trên Windows 10/11 (loa/tai nghe) và chỉnh âm lượng nếu cần.
+- [ ] (Tùy chọn) Nút bật/tắt âm thanh trong UI.
+
 ## P0.1 — Tạo phòng và tham gia phòng
 
 - [x] Chỉ cho tạo phòng sau khi tải được bộ đề công khai; có nút tải lại khi lỗi.

@@ -3,12 +3,11 @@
  *
  * Hợp đồng (docs/protocol.md §6–7):
  *   QUIZ_SET_LIST {scope:'PUBLISHED'} → QUIZ_SET_LIST_RESULT | QUIZ_SET_ERROR
- *   QUIZ_ROOM_CREATE {quizSetId, durationMinutes 1–15, hostPlays, proctoringEnabled}
+ *   QUIZ_ROOM_CREATE {quizSetId, durationMinutes 1–15, hostPlays}
  *   QUIZ_ROOM_JOIN {pin} — đúng 6 chữ số
  *   QUIZ_ERROR → câu tiếng Việt từ mapper dùng chung
  *
  * Ràng buộc server sẽ từ chối nếu vi phạm, nên UI chặn trước và giải thích:
- * - `proctoringEnabled=true` không đi cùng `hostPlays=true`.
  * - PIN phải đúng 6 chữ số; thời lượng 1–15 phút.
  *
  * Nếu người chơi đang ở trong phòng (lobby hoặc đang thi), màn hình này chuyển tiếp
@@ -39,10 +38,8 @@ import { RESPONSE_TIMEOUT_MS, createWatchdog } from '../lib/watchdog'
 import {
   QUIZ_MAX_DURATION_MINUTES,
   QUIZ_MAX_PLAYERS,
-  QUIZ_MAX_PROCTORED_PLAYERS,
   QUIZ_MIN_DURATION_MINUTES,
   parseDurationMinutes,
-  proctoringHostConflict,
   sanitizePinInput,
   useQuizStore,
   validateCreateRoom,
@@ -91,7 +88,6 @@ export function QuizRoute(): ReactNode {
   const [quizSetId, setQuizSetId] = useState('')
   const [durationMinutes, setDurationMinutes] = useState('3')
   const [hostPlays, setHostPlays] = useState(true)
-  const [proctoringEnabled, setProctoringEnabled] = useState(false)
   const [pin, setPin] = useState('')
   const [formErrors, setFormErrors] = useState<CreateRoomErrors & { pin?: string }>({})
   const [pinError, setPinError] = useState<string | null>(null)
@@ -151,7 +147,6 @@ export function QuizRoute(): ReactNode {
   }
 
   const selectedSet = sets?.find((item) => String(item.id) === quizSetId) ?? null
-  const conflict = proctoringHostConflict(hostPlays, proctoringEnabled)
   const noPublishedSets = sets !== null && sets.length === 0
   const setsOptionList =
     sets?.map((item) => ({
@@ -167,8 +162,7 @@ export function QuizRoute(): ReactNode {
     const errors = validateCreateRoom({
       quizSetId: Number.isFinite(id) ? id : null,
       durationMinutes,
-      hostPlays,
-      proctoringEnabled
+      hostPlays
     })
     setFormErrors(errors)
     if (Object.keys(errors).length > 0) return
@@ -180,8 +174,7 @@ export function QuizRoute(): ReactNode {
     await createRoom({
       quizSetId: id,
       durationMinutes: minutes,
-      hostPlays,
-      proctoringEnabled
+      hostPlays
     })
   }
 
@@ -203,14 +196,9 @@ export function QuizRoute(): ReactNode {
         title="Phòng Quiz"
         subtitle="Tạo phòng mới hoặc tham gia bằng mã PIN. Điểm và thứ hạng do máy chủ tính."
         meta={
-          <>
-            <Badge tone="neutral" appearance="outline">
-              Tối đa {QUIZ_MAX_PLAYERS} người chơi
-            </Badge>
-            <Badge tone="neutral" appearance="outline">
-              {QUIZ_MAX_PROCTORED_PLAYERS} người khi bật giám sát camera
-            </Badge>
-          </>
+          <Badge tone="neutral" appearance="outline">
+            Tối đa {QUIZ_MAX_PLAYERS} người chơi
+          </Badge>
         }
       />
 
@@ -311,25 +299,8 @@ export function QuizRoute(): ReactNode {
                 description="Tắt để host chỉ điều khiển phòng và theo dõi bảng điểm."
                 checked={hostPlays}
                 onCheckedChange={setHostPlays}
-                disabled={proctoringEnabled}
-              />
-              <Switch
-                id="quiz-proctoring"
-                label="Giám sát camera"
-                description="Phòng giám sát chỉ cho host điều khiển, không chơi. Camera lỗi không chặn việc bắt đầu."
-                checked={proctoringEnabled}
-                onCheckedChange={(next) => {
-                  setProctoringEnabled(next)
-                  if (next) setHostPlays(false)
-                }}
               />
             </div>
-
-            {conflict ? (
-              <p role="alert" className="text-nq-xs leading-snug text-nq-danger">
-                {conflict}
-              </p>
-            ) : null}
 
             <Button
               type="submit"
@@ -337,13 +308,7 @@ export function QuizRoute(): ReactNode {
               fullWidth
               leftIcon={<DoorOpen size={18} />}
               loading={createPending}
-              disabled={
-                createPending ||
-                setsLoading ||
-                Boolean(setsError) ||
-                Boolean(conflict) ||
-                noPublishedSets
-              }
+              disabled={createPending || setsLoading || Boolean(setsError) || noPublishedSets}
             >
               Tạo phòng
             </Button>

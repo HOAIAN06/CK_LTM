@@ -11,8 +11,8 @@
  * 2. CSP mặc định chặn toàn bộ (`default-src 'none'`), chỉ mở đúng những gì UI cần. Đặc
  *    biệt `connect-src 'self'` nghĩa là renderer KHÔNG gọi mạng trực tiếp được — mọi TCP
  *    đi qua main process.
- * 3. Permission của Chromium bị từ chối mặc định; chỉ `media` (camera/micro) và
- *    `fullscreen` được cấp cho chính origin của app.
+ * 3. Permission của Chromium bị từ chối mặc định; chỉ `fullscreen` được cấp cho chính
+ *    origin của app.
  * 4. `window.open`, `<webview>`, điều hướng và redirect ra ngoài đều bị chặn.
  *
  * File này chỉ chạy ở main process.
@@ -94,8 +94,6 @@ export function buildContentSecurityPolicy(options: { devServerOrigin?: string |
     `style-src ${style.join(' ')}`,
     `img-src ${img.join(' ')}`,
     `font-src ${font.join(' ')}`,
-    // Camera preview dùng srcObject nên không cần network; blob: cho ảnh chụp/evidence.
-    `media-src 'self' blob:`,
     `connect-src ${connect.join(' ')}`,
     `worker-src 'self' blob:`,
     `frame-src 'none'`,
@@ -257,13 +255,13 @@ export function installAppProtocol(rendererRoot: string): void {
 }
 
 /**
- * Quyền Chromium được phép: camera/micro cho proctoring và chế độ toàn màn hình.
+ * Quyền Chromium được phép: chế độ toàn màn hình.
  *
- * Mọi quyền khác bị từ chối, kể cả `notifications`, `geolocation`, `midi`/`midiSysex`,
+ * Mọi quyền khác bị từ chối, kể cả `media`, `notifications`, `geolocation`, `midi`/`midiSysex`,
  * `clipboard-read`, `display-capture`, `usb`, `serial`, `hid`, `openExternal`, `payment-handler`.
  * Muốn thêm quyền mới thì phải sửa đúng tập này và ghi lý do vào `docs/AI_LOG.md`.
  */
-const ALLOWED_PERMISSIONS: ReadonlySet<string> = new Set(['media', 'fullscreen'])
+const ALLOWED_PERMISSIONS: ReadonlySet<string> = new Set(['fullscreen'])
 
 function isAllowedPermission(permission: string): boolean {
   return ALLOWED_PERMISSIONS.has(permission)

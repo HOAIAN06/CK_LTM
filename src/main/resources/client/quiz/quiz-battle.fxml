@@ -52,11 +52,6 @@
                     </VBox>
                 </HBox>
 
-                <Label fx:id="cameraBanner" visible="false" managed="false"
-                       styleClass="error-banner" wrapText="true"/>
-                <Label fx:id="toastLabel" visible="false" managed="false"
-                       wrapText="true" styleClass="toast-banner"/>
-
                 <VBox spacing="12" styleClass="question-card" VBox.vgrow="ALWAYS">
                     <HBox alignment="CENTER_LEFT" spacing="8">
                         <Label text="CÂU HỎI" styleClass="question-eyebrow"/>
@@ -103,14 +98,6 @@
 
             <VBox spacing="10" prefWidth="330" maxWidth="330"
                   styleClass="quiz-side-panel,battle-side-panel">
-                <VBox fx:id="cameraSection" spacing="6" visible="false" managed="false">
-                    <Label fx:id="cameraCaption" text="CAMERA GIÁM SÁT"
-                           styleClass="camera-caption"/>
-                    <StackPane fx:id="cameraPreviewHolder" prefWidth="298" prefHeight="168"
-                               visible="false" managed="false"
-                               styleClass="camera-preview-shell"/>
-                </VBox>
-
                 <HBox alignment="CENTER_LEFT" spacing="6">
                     <Label text="BẢNG XẾP HẠNG" styleClass="section-title"
                            HBox.hgrow="ALWAYS"/>

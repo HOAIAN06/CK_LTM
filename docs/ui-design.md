@@ -69,16 +69,15 @@
   Trả lời sai: tô lựa chọn sai đỏ, tô đáp án đúng xanh và shake lựa chọn; server giữ câu hiện tại
   2 giây để người chơi đọc feedback trước khi chuyển tiếp.
 
-## Âm thanh (ĐÃ GỠ BỎ)
+## Âm thanh gameplay (D-024, thay thế D-012/D-015)
 
-- Ứng dụng **không phát âm thanh**. Toàn bộ hệ thống âm thanh trước đây (`AudioManager`,
-  `SoundEvent`, sinh WAV PCM `PcmTone`, `AudioClip`/`MediaPlayer`, dependency
-  `org.openjfx:javafx-media`, mọi lời gọi `playSafe`/`stopBackground`) đã bị xóa hoàn toàn theo
-  yêu cầu người dùng. Chi tiết: `docs/AI_LOG.md` [2026-11-03 15:45] và `DECISIONS.md` D-012.
-  Người dùng đã xác nhận lại chính sách này ngày 2026-11-15 (D-015).
-- Phản hồi UI/UX vẫn đầy đủ bằng **animation** (`UiMotion`: enter/fade/pulse/shake/countdown/
-  rankUp/toast) và **màu semantic**; không có hiệu ứng âm thanh nào được kích hoạt.
-- Không thay thế bằng hệ thống âm thanh khác và không tạo âm thanh mới.
+- `client/ui/GameSound` sinh hiệu ứng PCM tại runtime bằng `javax.sound.sampled` (JDK), không
+  dùng `javafx-media` hay asset. Phát trên thread daemon `game-sound`, không chặn JavaFX thread.
+- Sự kiện: `CORRECT` (ding đi lên), `WRONG` (buzz trầm), `TIME_UP`, `TICK` (5 giây cuối),
+  `VICTORY`, `DEFEAT`, `DRAW` — dùng ở Ranked 1v1 và Quiz Room (host không chơi thì không nghe
+  tick/kết quả). Camera/proctoring/điều hướng không có âm thanh.
+- Tắt: `-Dnihongoquest.sound=off` hoặc biến môi trường `NIHONGO_SOUND=off`.
+- Animation (`UiMotion`) và màu semantic vẫn là phản hồi chính; âm thanh chỉ bổ sung.
 
 ## Kích thước
 

@@ -253,9 +253,6 @@ function lobbyMember(overrides: Partial<QuizLobbyPlayer> & { userId: number; use
     host: false,
     playing: true,
     connected: true,
-    cameraStatus: 'NOT_REQUIRED',
-    calibrationStatus: 'NOT_REQUIRED',
-    warningCount: 0,
     ...overrides
   }
 }
@@ -263,58 +260,44 @@ function lobbyMember(overrides: Partial<QuizLobbyPlayer> & { userId: number; use
 export interface DemoLobbyOptions {
   viewerIsHost: boolean
   hostPlays: boolean
-  proctoringEnabled: boolean
-  /** Lần cập nhật thứ hai: camera đang mở chuyển sang READY (DENIED vẫn còn). */
-  camerasReady?: boolean
 }
 
-/**
- * Lobby 3 thành viên. Khi bật giám sát, `linh_nguyen` ở trạng thái `DENIED` để chứng minh
- * trạng thái camera **không** chặn nút bắt đầu (D-002/D-005): host vẫn bấm được vì có 2
- * người chơi đang kết nối.
- */
+/** Lobby 3 thành viên cho chế độ xem thử. */
 export function demoLobby(options: DemoLobbyOptions): QuizLobbyData {
-  const { viewerIsHost, hostPlays, proctoringEnabled, camerasReady = false } = options
-  const proctorCamera = (ready: boolean) => (proctoringEnabled ? (ready ? 'READY' : 'INITIALIZING') : 'NOT_REQUIRED')
+  const { viewerIsHost, hostPlays } = options
 
   const host = viewerIsHost
     ? lobbyMember({
         userId: DEMO_PLAYER.id,
         username: DEMO_PLAYER.username,
         host: true,
-        playing: hostPlays,
-        cameraStatus: proctoringEnabled ? 'NOT_APPLICABLE' : 'NOT_REQUIRED'
+        playing: hostPlays
       })
     : lobbyMember({ userId: 12, username: 'khoa_tran', host: true, playing: true })
 
-  const denied = lobbyMember({
+  const second = lobbyMember({
     userId: 23,
     username: 'linh_nguyen',
-    playing: true,
-    cameraStatus: proctoringEnabled ? 'DENIED' : 'NOT_REQUIRED',
-    calibrationStatus: proctoringEnabled ? 'FAILED' : 'NOT_REQUIRED',
-    warningCount: proctoringEnabled ? 1 : 0
+    playing: true
   })
 
   const third = lobbyMember({
     userId: 18,
     username: 'mai_hoang',
-    playing: true,
-    cameraStatus: proctorCamera(camerasReady)
+    playing: true
   })
 
   const members: QuizLobbyPlayer[] = viewerIsHost
-    ? [host, denied, third]
+    ? [host, second, third]
     : [
         // Người xem là người chơi thường; host là tài khoản khác.
         lobbyMember({ userId: 12, username: 'khoa_tran', host: true, playing: true }),
         lobbyMember({
           userId: DEMO_PLAYER.id,
           username: DEMO_PLAYER.username,
-          playing: true,
-          cameraStatus: proctorCamera(camerasReady)
+          playing: true
         }),
-        denied
+        second
       ]
 
   return {
@@ -323,7 +306,6 @@ export function demoLobby(options: DemoLobbyOptions): QuizLobbyData {
     hostUsername: viewerIsHost ? DEMO_PLAYER.username : 'khoa_tran',
     currentUserHost: viewerIsHost,
     hostPlays,
-    proctoringEnabled,
     started: false,
     playerCount: members.filter((member) => member.playing && member.connected).length,
     members
@@ -367,9 +349,8 @@ const LOBBY_REFRESH_DELAY_MS = 800
 export function createDemoBridge(): NqBridge {
   let listener: ((event: NqEvent) => void) | null = null
   let presenceEmitted = false
-  let lastCreate: { hostPlays: boolean; proctoringEnabled: boolean; durationMinutes: number } = {
+  let lastCreate: { hostPlays: boolean; durationMinutes: number } = {
     hostPlays: true,
-    proctoringEnabled: false,
     durationMinutes: 3
   }
 
@@ -491,24 +472,19 @@ export function createDemoBridge(): NqBridge {
         case 'QUIZ_ROOM_CREATE': {
           lastCreate = {
             hostPlays: frame.payload.hostPlays,
-            proctoringEnabled: frame.payload.proctoringEnabled,
             durationMinutes: frame.payload.durationMinutes
           }
           const lobby = demoLobby({
             viewerIsHost: true,
-            hostPlays: lastCreate.hostPlays,
-            proctoringEnabled: lastCreate.proctoringEnabled
+            hostPlays: lastCreate.hostPlays
           })
           reply({ type: 'QUIZ_ROOM_CREATED', payload: { lobby } })
-          // Cập nhật lobby lần hai: camera đang mở chuyển sang READY, DENIED vẫn còn.
           reply(
             {
               type: 'QUIZ_LOBBY_UPDATE',
               payload: demoLobby({
                 viewerIsHost: true,
-                hostPlays: lastCreate.hostPlays,
-                proctoringEnabled: lastCreate.proctoringEnabled,
-                camerasReady: true
+                hostPlays: lastCreate.hostPlays
               })
             },
             LOBBY_REFRESH_DELAY_MS
@@ -519,7 +495,7 @@ export function createDemoBridge(): NqBridge {
         case 'QUIZ_ROOM_JOIN':
           reply({
             type: 'QUIZ_LOBBY_UPDATE',
-            payload: demoLobby({ viewerIsHost: false, hostPlays: true, proctoringEnabled: false })
+            payload: demoLobby({ viewerIsHost: false, hostPlays: true })
           })
           break
 
@@ -532,8 +508,7 @@ export function createDemoBridge(): NqBridge {
               title: 'Luyện N5 · Buổi 6',
               durationSeconds: Math.max(60, lastCreate.durationMinutes * 60),
               playing: lastCreate.hostPlays,
-              host: true,
-              proctoringEnabled: lastCreate.proctoringEnabled
+              host: true
             }
           })
           break

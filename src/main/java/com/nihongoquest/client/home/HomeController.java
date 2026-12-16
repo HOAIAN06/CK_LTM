@@ -23,8 +23,6 @@ public class HomeController {
     @FXML
     private Label scoreValueLabel;
     @FXML
-    private Label homeHintLabel;
-    @FXML
     private StackPane matchModeIcon;
     @FXML
     private StackPane quizModeIcon;
@@ -54,10 +52,6 @@ public class HomeController {
         accuracyValueLabel.setText(accuracy + "%");
         winsValueLabel.setText(Integer.toString(player.wins()));
         scoreValueLabel.setText(Integer.toString(player.totalScore()));
-        homeHintLabel.setText(answered == 0
-                ? "Chưa có câu trả lời nào. Hãy bắt đầu bằng một trận 1v1!"
-                : "Bạn đã trả lời " + answered + " câu và đúng "
-                        + player.correctAnswers() + " câu. Giữ nhịp nhé!");
     }
 
     @FXML
@@ -73,10 +67,5 @@ public class HomeController {
     @FXML
     private void onQuizSets() {
         app.showQuizSets();
-    }
-
-    @FXML
-    private void onHistory() {
-        app.showMatchHistory();
     }
 }

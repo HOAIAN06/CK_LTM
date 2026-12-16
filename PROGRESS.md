@@ -3,6 +3,24 @@
 ## Cập nhật gần nhất
 
 - Ngày: 2026-12-17
+- Phiên: Thêm âm thanh gameplay (D-024) và gỡ bỏ hoàn toàn tính năng camera/giám sát/nhận diện khuôn mặt (D-025), nhánh `feature/game-sound` (**chưa commit**).
+- Đã làm:
+  - **Âm thanh gameplay (D-024):**
+    - Thêm `client/ui/GameSound` sinh PCM runtime bằng `javax.sound.sampled` (không thêm dependency/asset, phát trên thread daemon `game-sound`), nối vào `BattleController`, `ResultController`, `QuizBattleController`, kèm `GameSoundTest`.
+  - **Gỡ bỏ hoàn toàn camera / proctoring / media relay (D-025):**
+    - Java server & protocol: xóa `common/media/`, `server/media/`, 5 `MessageType` (`PROCTOR_*`), `Protocol.DEFAULT_MEDIA_PORT`, các payload/field proctoring; server chỉ mở cổng TCP 5000.
+    - JavaFX client: xóa `client/proctor/`, `ProctorDashboardController`, `proctor-dashboard.fxml`, 5 model ONNX trong `resources/models/proctoring/`, license YOLOX/OMZ, checkbox giám sát và preview camera ở Menu/Lobby/Battle, CSS/icon camera không còn dùng.
+    - `pom.xml`: xóa `javacv`, `opencv`, `openblas`, `ffmpeg` và profile `linux-x86_64`.
+    - Electron desktop (`desktop/`): xóa `features/proctor/`, `proctor-dashboard-route.tsx`, `main/media/`, media IPC/preload/protocol, UI proctoring trong Quiz, `docs/desktop/proctoring.md`; đồng bộ `MessageType` (76 type) với Java.
+    - Tài liệu: xóa `docs/proctoring.md`, cập nhật `DECISIONS.md` (D-024, D-025), `TASKS.md`, `docs/ui-design.md`, `docs/AI_LOG.md`, `docs/desktop/*`.
+- Kiểm thử:
+  - Java (`mvnw.cmd clean test`, JDK 21): **121 test pass**, 0 failure, 0 error, 0 skipped — **BUILD SUCCESS**.
+  - Electron (`desktop/`): `npm run typecheck` **PASS**, `npm test` **34 file / 380 test pass**, `npm run build` **PASS**.
+- Chưa làm: nghe thử âm thanh trên loa thật và demo 2 client sau khi gỡ camera; chưa commit/push (chờ xác nhận người dùng).
+
+## Cập nhật gần nhất
+
+- Ngày: 2026-12-17
 - Phiên: Tích hợp Quiz Room reports/history và answer feedback lên nhánh cập nhật từ `origin/main`.
 - Đã làm:
   - Giữ nguyên giao diện Calm Study và các thay đổi Electron mới nhất trên `origin/main`.

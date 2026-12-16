@@ -11,8 +11,6 @@
         <VBox alignment="CENTER" spacing="22" styleClass="page-content,page-surface,matchmaking-page">
             <VBox alignment="CENTER" spacing="18" styleClass="search-card">
                 <Label text="THI ĐẤU RANKED 1V1" styleClass="search-title"/>
-                <Label fx:id="usernameLabel" text="Đang tìm cho: Người chơi"
-                       styleClass="search-user"/>
                 <HBox alignment="CENTER" spacing="16">
                     <RadioButton fx:id="threeMinutesRadio" text="3 phút" selected="true">
                         <toggleGroup>
@@ -23,15 +21,12 @@
                 </HBox>
                 <Button fx:id="searchButton" text="BẮT ĐẦU TÌM TRẬN"
                         onAction="#startSearch" prefWidth="220"/>
-                <StackPane styleClass="spinner-ring">
-                    <ProgressIndicator fx:id="searchSpinner" progress="-1.0"
-                                       prefWidth="82" prefHeight="82"
-                                       styleClass="search-spinner"/>
-                </StackPane>
+                <ProgressIndicator fx:id="searchSpinner" progress="-1.0"
+                                   prefWidth="48" prefHeight="48"
+                                   visible="false" managed="false"
+                                   styleClass="search-spinner"/>
                 <Label fx:id="statusLabel" text="Chọn thời lượng rồi bắt đầu tìm đối thủ."
                        styleClass="status-label,search-status" wrapText="true" maxWidth="400"/>
-                <Label text="Hệ thống sẽ tự động chuyển sang màn hình thi đấu khi tìm thấy đối thủ."
-                       styleClass="helper-text" wrapText="true" maxWidth="400"/>
                 <Button fx:id="cancelButton" text="HỦY TÌM TRẬN"
                         onAction="#onCancel" prefWidth="220"
                         managed="false" visible="false"

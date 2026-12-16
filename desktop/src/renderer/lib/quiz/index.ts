@@ -7,20 +7,14 @@
 export * from './types'
 export { createQuizBattleState, quizBattleReducer } from './reducer'
 export {
-  cameraIssues,
-  cameraLabel,
-  cameraTone,
   canHostStart,
   cancelReasonNotice,
   connectedPlayerCount,
-  isCameraProblem,
   lobbyStatusText,
   parseDurationMinutes,
-  proctoringHostConflict,
   sanitizePinInput,
   validateCreateRoom,
   validatePin,
-  type CameraTone,
   type CreateRoomErrors,
   type CreateRoomInput
 } from './lobby'

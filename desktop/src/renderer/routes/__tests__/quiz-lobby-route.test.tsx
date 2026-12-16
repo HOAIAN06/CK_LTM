@@ -29,9 +29,6 @@ function member(overrides: Partial<QuizLobbyData['members'][number]>) {
     host: false,
     playing: true,
     connected: true,
-    cameraStatus: 'NOT_REQUIRED' as const,
-    calibrationStatus: 'NOT_REQUIRED' as const,
-    warningCount: 0,
     ...overrides
   }
 }
@@ -43,7 +40,6 @@ function makeLobby(overrides: Partial<QuizLobbyData> = {}): QuizLobbyData {
     hostUsername: 'minh_anh',
     currentUserHost: true,
     hostPlays: true,
-    proctoringEnabled: false,
     started: false,
     playerCount: 2,
     members: [
@@ -128,28 +124,6 @@ describe('QuizLobbyRoute', () => {
 
     fireEvent.click(start)
     expect(bridge.send).toHaveBeenCalledWith({ type: 'QUIZ_ROOM_START', payload: '' })
-  })
-
-  it('never blocks start because of a failing camera, and says so', () => {
-    useQuizStore.setState({
-      lobby: makeLobby({
-        proctoringEnabled: true,
-        hostPlays: false,
-        members: [
-          member({ userId: 7, username: 'minh_anh', host: true, playing: false, cameraStatus: 'NOT_APPLICABLE' }),
-          member({ userId: 8, username: 'binh_tran', cameraStatus: 'DENIED' }),
-          member({ userId: 9, username: 'chi_le', cameraStatus: 'READY' })
-        ]
-      })
-    })
-    renderRoute()
-
-    const start = screen.getByRole('button', { name: /Bắt đầu phòng/ }) as HTMLButtonElement
-    expect(start.disabled).toBe(false)
-    expect(screen.getByText(/vẫn có thể bắt đầu/)).toBeTruthy()
-    expect(screen.getAllByText(/Từ chối camera/).length).toBeGreaterThan(0)
-    // Slot cho tính năng camera, không chặn gì.
-    expect(document.querySelector('[data-nq-proctor-slot="lobby"]')).toBeTruthy()
   })
 
   it('hides the start action from non-hosts', () => {

@@ -27,8 +27,7 @@ desktop/
 │   ├── main/
 │   │   ├── index.ts, window.ts,
 │   │   │   security.ts, ipc/        architecture
-│   │   ├── net/                     protocol
-│   │   └── media/                   camera
+│   │   └── net/                     protocol
 │   ├── preload/index.ts, api.d.ts   architecture
 │   ├── shared/
 │   │   ├── ipc.ts                   architecture
@@ -41,8 +40,7 @@ desktop/
 │       ├── components/shell/        ui-designer
 │       ├── app/                     gameplay
 │       ├── routes/                  gameplay
-│       ├── lib/                     gameplay
-│       └── features/proctor/        camera
+│       └── lib/                     gameplay
 └── docs (ở repo): docs/desktop/*.md
 ```
 
@@ -54,7 +52,6 @@ cuối, không tự sửa.
 | Thuộc tính | Giá trị |
 |---|---|
 | Cổng mặc định | `5000` (`Protocol.DEFAULT_PORT`) |
-| Media | TCP nhị phân riêng, `5001` (cổng control + 1) |
 | Encoding | UTF-8 |
 | Framing | Mỗi message là **một dòng JSON** kết thúc `\n`; chấp nhận `\r\n` khi đọc |
 | Envelope | `{ "type": "<MessageType>", "payload": <object|string|null> }` |
@@ -66,7 +63,7 @@ cuối, không tự sửa.
   vô hạn; renderer quyết định UI.
 - Không dùng thư viện TCP của Node ngoài `node:net`.
 
-## 4. IPC contract (architecture định nghĩa, protocol/camera tuân theo)
+## 4. IPC contract (architecture định nghĩa, protocol tuân theo)
 
 Renderer chỉ thấy `window.nq` do preload tạo bằng `contextBridge`. Không `nodeIntegration`,
 có `contextIsolation: true`, `sandbox: true`.
@@ -121,9 +118,6 @@ Channel names cố định:
 | `nq:status` | renderer → main | `invoke` |
 | `nq:event` | main → renderer | `webContents.send` |
 
-Kênh media (`nq:media:*`) được khai báo trong `src/shared/media-ipc.ts` và mô tả ở
-`docs/desktop/proctoring.md` — không lặp lại ở đây để tránh lệch tài liệu.
-
 Quy tắc: main là nguồn sự thật về trạng thái kết nối. Renderer không giữ socket, không giữ
 `net`, không đọc file hệ thống.
 
@@ -158,13 +152,12 @@ protocol import type từ đó (một chiều, không vòng lặp import runtime
 
 ## 5. Kiểu protocol
 
-- `src/shared/protocol/message-types.ts`: union string literal **đúng** 71 giá trị trong
+- `src/shared/protocol/message-types.ts`: union string literal **đúng** 76 giá trị trong
   `MessageType.java` + mảng hằng để test đối chiếu (test đọc thẳng file Java khi có
   `NQ_REPO_ROOT`).
 - `src/shared/protocol/payloads.ts`: interface mirror record trong `Payloads.java`
-  (camelCase, `Long` → `number | null`, enum → union string).
+  (camelCase, `Long` → `number | null`).
 - `src/shared/protocol/codec.ts`: `encodeMessage`, `decodeMessage`, kiểm tra envelope.
-- `src/shared/protocol/media.ts`: hằng số media protocol (MAGIC, VERSION, role, frame type).
 
 Không tự đổi tên field. Không đổi giá trị enum. Không thêm type chưa có trong Java.
 

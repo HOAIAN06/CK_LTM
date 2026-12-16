@@ -7,7 +7,6 @@ import com.nihongoquest.client.profile.Player;
 import com.nihongoquest.client.network.GameClient;
 import com.nihongoquest.common.protocol.Message;
 import com.nihongoquest.common.protocol.Payloads;
-import com.nihongoquest.ui.Icons;
 import com.fasterxml.jackson.databind.JsonNode;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
@@ -16,7 +15,6 @@ import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
-import javafx.scene.layout.StackPane;
 
 import java.io.IOException;
 
@@ -24,8 +22,6 @@ public class LoginController {
 
     @FXML
     private Label authTitle;
-    @FXML
-    private Label authSubtitle;
     @FXML
     private TextField serverHostField;
     @FXML
@@ -48,23 +44,10 @@ public class LoginController {
     private Label modePromptLabel;
     @FXML
     private Hyperlink modeLink;
-    @FXML
-    private StackPane featureIconOne;
-    @FXML
-    private StackPane featureIconTwo;
-    @FXML
-    private StackPane featureIconThree;
 
     private ClientApp app;
     private GameClient gameClient;
     private boolean loginMode = true;
-
-    @FXML
-    private void initialize() {
-        featureIconOne.getChildren().setAll(Icons.icon(Icons.SWORDS));
-        featureIconTwo.getChildren().setAll(Icons.icon(Icons.GAMEPAD));
-        featureIconThree.getChildren().setAll(Icons.icon(Icons.TROPHY));
-    }
 
     public void setApp(ClientApp app, GameClient gameClient) {
         this.app = app;
@@ -198,11 +181,10 @@ public class LoginController {
                 Payloads.QuizRejoinData rejoin = Payloads.fromJson(
                         message.getPayload(), Payloads.QuizRejoinData.class);
                 if (rejoin.running()) {
-                    app.getProctoringCoordinator().enterLobby(rejoin.lobby());
                     app.showQuizBattle(new Payloads.QuizRoomStarted(
                             rejoin.lobby().pin(), rejoin.lobby().title(),
                             rejoin.remainingSeconds(), rejoin.playing(),
-                            rejoin.lobby().currentUserHost(), rejoin.proctoringEnabled()));
+                            rejoin.lobby().currentUserHost()));
                 } else {
                     app.showQuizLobby(rejoin.lobby());
                 }
@@ -242,9 +224,6 @@ public class LoginController {
     private void setMode(boolean loginMode) {
         this.loginMode = loginMode;
         authTitle.setText(loginMode ? "ĐĂNG NHẬP" : "TẠO TÀI KHOẢN");
-        authSubtitle.setText(loginMode
-                ? "Chào mừng bạn quay lại"
-                : "Đăng ký tài khoản NihongoQuest mới");
         submitButton.setText(loginMode ? "ĐĂNG NHẬP" : "ĐĂNG KÝ");
         modePromptLabel.setText(loginMode ? "Chưa có tài khoản?" : "Đã có tài khoản?");
         modeLink.setText(loginMode ? "Đăng ký" : "Đăng nhập");

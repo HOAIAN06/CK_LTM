@@ -1,12 +1,7 @@
 /**
  * Luật hiển thị và kiểm tra của lobby Quiz Room — bản desktop của `QuizRoomUi.java`.
- *
- * Hai bất biến nghiệp vụ (D-002/D-005) được mã hoá ở đây:
- * 1. Bắt đầu phòng **không** phụ thuộc trạng thái camera; camera chỉ là cảnh báo.
- * 2. `proctoringEnabled=true` không đi cùng `hostPlays=true` (server trả
- *    `PROCTORING_HOST_CANNOT_PLAY`), nên UI phải chặn trước và giải thích.
  */
-import type { CameraStatus, QuizLobbyData, QuizLobbyPlayer } from '@shared/protocol'
+import type { QuizLobbyData, QuizLobbyPlayer } from '@shared/protocol'
 import type { QuizNotice } from './types'
 import { QUIZ_MAX_DURATION_MINUTES, QUIZ_MIN_DURATION_MINUTES, QUIZ_PIN_LENGTH } from './types'
 
@@ -24,93 +19,12 @@ export function canHostStart(lobby: QuizLobbyData | null, startPending: boolean)
   return connectedPlayerCount(lobby.members) >= 2
 }
 
-export function isCameraProblem(status: CameraStatus | null | undefined): boolean {
-  return (
-    status === 'DENIED' ||
-    status === 'NOT_FOUND' ||
-    status === 'FAILED' ||
-    status === 'LOST' ||
-    status === 'BLOCKED' ||
-    status === 'STOPPED'
-  )
-}
-
-/** Nhãn tiếng Việt cho chip camera; `null` khi trạng thái không cần hiển thị. */
-export function cameraLabel(status: CameraStatus | null | undefined): string | null {
-  switch (status) {
-    case 'READY':
-      return 'Camera sẵn sàng'
-    case 'INITIALIZING':
-      return 'Camera đang mở'
-    case 'DENIED':
-      return 'Từ chối camera'
-    case 'NOT_FOUND':
-      return 'Không tìm thấy camera'
-    case 'LOST':
-      return 'Mất tín hiệu camera'
-    case 'BLOCKED':
-      return 'Camera bị che'
-    case 'FAILED':
-      return 'Camera lỗi'
-    case 'STOPPED':
-      return 'Camera đã dừng'
-    default:
-      return null
-  }
-}
-
-export type CameraTone = 'success' | 'warning' | 'danger' | 'neutral'
-
-export function cameraTone(status: CameraStatus | null | undefined): CameraTone {
-  if (status === 'READY') return 'success'
-  if (status === 'INITIALIZING') return 'warning'
-  if (isCameraProblem(status)) return 'danger'
-  return 'neutral'
-}
-
-/** Thành viên đang có vấn đề camera (chỉ hiển thị cho host/người liên quan — server che). */
-export function cameraIssues(
-  lobby: QuizLobbyData | null
-): ReadonlyArray<{ username: string; label: string }> {
-  if (!lobby) return []
-  return lobby.members.flatMap((member) => {
-    const label = cameraLabel(member.cameraStatus)
-    if (!label || !isCameraProblem(member.cameraStatus)) return []
-    return [{ username: member.username, label }]
-  })
-}
-
-/**
- * Câu trạng thái dưới nút bắt đầu. Khi camera có vấn đề, câu này **nói rõ** rằng phòng
- * vẫn bắt đầu được — để không ai hiểu nhầm camera là điều kiện.
- */
+/** Câu trạng thái dưới nút bắt đầu. */
 export function lobbyStatusText(lobby: QuizLobbyData | null, startPending: boolean): string {
   if (!lobby) return ''
   if (startPending) return 'Đang bắt đầu phòng...'
   if (lobby.currentUserHost && connectedPlayerCount(lobby.members) < 2) {
     return 'Cần ít nhất 2 người chơi đang kết nối để bắt đầu.'
-  }
-  if (lobby.proctoringEnabled) {
-    const statuses = lobby.members
-      .filter((member) => member.playing && member.connected)
-      .map((member) => member.cameraStatus)
-      .filter(
-        (status): status is CameraStatus =>
-          status !== null && status !== 'NOT_APPLICABLE' && status !== 'NOT_REQUIRED'
-      )
-
-    if (statuses.includes('DENIED')) {
-      return 'Có người chơi từ chối camera; phòng vẫn có thể bắt đầu.'
-    }
-    if (statuses.some((status) => isCameraProblem(status))) {
-      return 'Có camera không khả dụng; phòng vẫn có thể bắt đầu.'
-    }
-    if (statuses.includes('INITIALIZING')) {
-      return 'Camera đang khởi tạo; host vẫn có thể bắt đầu.'
-    }
-    if (statuses.length > 0 && statuses.every((status) => status === 'READY')) {
-      return 'Camera của người chơi đã sẵn sàng.'
-    }
   }
   return lobby.currentUserHost ? 'Phòng đã sẵn sàng để bắt đầu.' : 'Đang chờ host bắt đầu...'
 }
@@ -146,25 +60,11 @@ export interface CreateRoomInput {
   quizSetId: number | null
   durationMinutes: string
   hostPlays: boolean
-  proctoringEnabled: boolean
 }
 
 export interface CreateRoomErrors {
   quizSet?: string
   durationMinutes?: string
-  /** Lỗi ở cặp radio/checkbox, không thuộc một field cụ thể. */
-  conflict?: string
-}
-
-/** `proctoringEnabled && hostPlays` — server sẽ trả `PROCTORING_HOST_CANNOT_PLAY`. */
-export function proctoringHostConflict(
-  hostPlays: boolean,
-  proctoringEnabled: boolean
-): string | null {
-  if (proctoringEnabled && hostPlays) {
-    return 'Phòng giám sát camera không cho host vừa điều khiển vừa chơi. Hãy bỏ "Host cũng chơi".'
-  }
-  return null
 }
 
 export function validateCreateRoom(input: CreateRoomInput): CreateRoomErrors {
@@ -173,8 +73,6 @@ export function validateCreateRoom(input: CreateRoomInput): CreateRoomErrors {
   if (parseDurationMinutes(input.durationMinutes) === null) {
     errors.durationMinutes = `Thời lượng phải từ ${QUIZ_MIN_DURATION_MINUTES} đến ${QUIZ_MAX_DURATION_MINUTES} phút.`
   }
-  const conflict = proctoringHostConflict(input.hostPlays, input.proctoringEnabled)
-  if (conflict) errors.conflict = conflict
   return errors
 }
 

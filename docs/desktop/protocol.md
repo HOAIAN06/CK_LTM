@@ -9,10 +9,9 @@ Nguồn sự thật (theo thứ tự ưu tiên):
 1. `src/main/java/com/nihongoquest/common/protocol/MessageType.java`
 2. `src/main/java/com/nihongoquest/common/protocol/Payloads.java`
 3. `src/main/java/com/nihongoquest/common/protocol/Message.java` + `Protocol.java`
-4. `src/main/java/com/nihongoquest/common/media/MediaProtocol.java` + `VisionMetadata.java`
-5. `src/main/java/com/nihongoquest/client/network/GameClient.java`
-6. `src/main/java/com/nihongoquest/server/network/ClientHandler.java` + `ServerRequestRouter.java`
-7. `docs/protocol.md` (tài liệu luồng, không phải định nghĩa kiểu)
+4. `src/main/java/com/nihongoquest/client/network/GameClient.java`
+5. `src/main/java/com/nihongoquest/server/network/ClientHandler.java` + `ServerRequestRouter.java`
+6. `docs/protocol.md` (tài liệu luồng, không phải định nghĩa kiểu)
 
 Code Java thắng tài liệu. Khi code Java đổi, sửa module này **và** `docs/protocol.md` trong cùng
 một thay đổi.
@@ -24,7 +23,6 @@ một thay đổi.
 | `desktop/src/shared/protocol/message-types.ts` | `MessageType` | `MESSAGE_TYPES` (`as const`) + union + guard |
 | `desktop/src/shared/protocol/payloads.ts` | `Payloads` (record + enum DTO) | `MessagePayloadMap`, `OutboundMessage`, `ServerMessage` |
 | `desktop/src/shared/protocol/codec.ts` | `Message.toWire` / `Message.fromWire` | encode/decode một dòng JSON, `ProtocolError` |
-| `desktop/src/shared/protocol/media.ts` | `MediaProtocol`, `VisionMetadata` | hằng số nhị phân + layout byte |
 | `desktop/src/shared/protocol/index.ts` | — | barrel dùng chung (không import `node:*`) |
 | `desktop/src/main/net/frame-reader.ts` | `BufferedReader.readLine()` | **framer duy nhất**, tách frame theo newline |
 | `desktop/src/main/net/control-channel.ts` | `GameClient` (phần TCP) | `node:net`, timeout 5 s, một write path |
@@ -46,7 +44,6 @@ Chỉ main process được import `src/main/net/**`. Renderer chỉ thấy `win
 | `Long` (boxed, có thể `null`) | `number \| null` |
 | `String` (có thể `null` trên wire) | `string` (hoặc `string \| null` khi Java thực sự gửi `null`) |
 | `List<T>` | `T[]` |
-| enum payload (`CameraStatus`, …) | union string literal + mảng giá trị runtime |
 
 Các field `Long` đã xác nhận nullable:
 
@@ -55,18 +52,16 @@ Các field `Long` đã xác nhận nullable:
 - `QuizChoiceEdit.id`, `QuizQuestionEdit.id`, `QuizSetEdit.id` (`null` = bản ghi mới)
 
 Các field `String` nullable có chủ đích: `GameInviteSend.roomPin`, `GameInviteReceived.roomPin`
-(`RANKED` không có PIN) và `ProctorStatusReport.detail`.
+(`RANKED` không có PIN).
 
 Không thêm field, không đổi tên, không "chuẩn hóa" tên enum. `Payloads.java` là hợp đồng.
 
 ### 2.1 Số lượng `MessageType`
 
-`MessageType.java` hiện khai báo **71** giá trị, kết thúc bằng `DISCONNECT`.
-Con số "78" trong brief Phase 2 là số dòng file, không phải số phần tử enum; `contracts.md` §5
-đã được sửa thành 71.
-`MESSAGE_TYPES` bám theo file Java; test `message-types.test.ts` đọc thẳng file Java (khi thấy
-được cây repo) để so từng phần tử theo thứ tự, đồng thời khoá cứng 71 giá trị + offset của các
-type quan trọng.
+`MessageType.java` hiện khai báo **76** giá trị, kết thúc bằng `DISCONNECT`.
+`MESSAGE_TYPES` bám theo file Java; test `protocol-compat.test.ts` đọc thẳng file Java (khi thấy
+được cây repo) để so từng phần tử theo thứ tự, đồng thời `message-types.test.ts` khoá cứng 76 giá
+trị + offset của các type quan trọng.
 
 ### 2.2 Hướng message
 
@@ -74,8 +69,8 @@ type quan trọng.
 
 | Hướng | Số type | Nguồn |
 |---|---|---|
-| `ClientToServerPayloadMap` | 31 | `GameClient` + `ServerRequestRouter.handle` |
-| `ServerToClientPayloadMap` | 45 | các `new Message(...)` trong server |
+| `ClientToServerPayloadMap` | 33 | `GameClient` + `ServerRequestRouter.handle` |
+| `ServerToClientPayloadMap` | 48 | các `new Message(...)` trong server |
 
 Năm type xuất hiện ở **cả hai** hướng với payload khác nhau:
 
@@ -204,33 +199,7 @@ Transport dùng union chặt `OutboundMessage` của `payloads.ts`. Adapter IPC 
 chuyển kiểu (`channel.send(raw as TransportFrame)` trong `register-control-handlers.ts`).
 Đây là điểm duy nhất hai module chạm nhau.
 
-## 6. Media binary protocol
-
-`media.ts` chứa hằng số + layout byte chi tiết trong comment đầu file. Tóm tắt:
-
-| Hằng | Giá trị |
-|---|---|
-| `MEDIA_MAGIC` | `0x4E514D50` ("NQMP") |
-| `MEDIA_VERSION` | `2` |
-| Role byte | `PUBLISHER = 1`, `HOST_SUBSCRIBER = 2` |
-| `MEDIA_FRAME_PUBLISH` | `0x10` (publisher → server) |
-| `MEDIA_FRAME_SUBSCRIBE` | `0x11` (server → host, frame relay) |
-| ACK | `0` OK, `1` magic, `2` version, `3` ticket/role, `4` hết hạn, `5` phòng đóng |
-| `MEDIA_MAX_JPEG_BYTES` | `524288` |
-| `MEDIA_MAX_TICKET_BYTES` | `512` |
-| `MEDIA_TICKET_TTL_MILLIS` | `60000` |
-| `MEDIA_HANDSHAKE_TIMEOUT_MILLIS` | `10000` |
-| `MEDIA_MAX_FACES` | `6` |
-| Attention ordinal | `LOOKING_AT_SCREEN, LOOKING_AWAY, NO_FACE, MULTIPLE_FACES, PHONE, UNKNOWN` |
-
-Byte order: mọi số nhiều byte là **big-endian** (Java `DataOutputStream`), `float`/`double` là
-IEEE-754. Kích thước header: handshake 8 byte, publisher frame 21 byte, relayed frame 29 byte,
-VisionMetadata 38 byte + 32 byte/face.
-
-Cổng media **không** tự suy ra ở client: dùng `PROCTOR_MEDIA_SESSION.mediaPort` server gửi.
-Ticket là bí mật dùng một lần — không log, không lưu, không gửi xuống renderer.
-
-## 7. Kiểm chứng
+## 6. Kiểm chứng
 
 Repo nằm trên exFAT nên `npm install` cần sandbox `/tmp` (xem `desktop/scripts/verify-linux.sh`).
 Truyền lệnh dưới dạng **nhiều tham số** (script `exec "$@"`):
@@ -242,9 +211,8 @@ bash desktop/scripts/verify-linux.sh protocol npx tsc --noEmit -p tsconfig.node.
 
 Test tự đối chiếu với code Java (đọc thẳng file `.java`):
 
-- `message-types.test.ts`: từng phần tử của `MESSAGE_TYPES` so với `MessageType.java`.
-- `media.test.ts`: `MAGIC`, `VERSION`, giới hạn, frame code, ACK, role byte, thứ tự attention.
-- `payloads.test.ts`: phủ đủ 71 type, chia đúng 31/45, 5 type hai chiều.
+- `protocol-compat.test.ts`: từng phần tử của `MESSAGE_TYPES` so với `MessageType.java`.
+- `payloads.test.ts`: phủ đủ 76 type, chia đúng 33/48, 5 type hai chiều.
 - `frame-reader.test.ts`: LF/CRLF, nhiều frame một chunk, frame cắt giữa chunk, UTF-8 cắt giữa
   chunk, UTF-8 hỏng, dòng rỗng, giới hạn byte, `flush()`.
 - `control-channel.test.ts`: `net.Server` trong process, frame chia nhỏ/CRLF, JSON lạ không làm
@@ -258,13 +226,11 @@ Checklist khi Java đổi protocol:
 
 1. `MessageType.java` thêm/bớt/đổi tên → cập nhật `MESSAGE_TYPES` + `docs/protocol.md`.
 2. `Payloads.java` đổi field → cập nhật interface + bản đồ hướng tương ứng.
-3. `MediaProtocol` đổi layout → tăng `VERSION` (phía Java) rồi cập nhật `media.ts`.
-4. Chạy lại hai lệnh trên; test đối chiếu Java sẽ chỉ ra chỗ lệch.
+3. Chạy lại hai lệnh trên; test đối chiếu Java sẽ chỉ ra chỗ lệch.
 
-## 8. Khác biệt/điểm mơ hồ đã phát hiện
+## 7. Khác biệt/điểm mơ hồ đã phát hiện
 
-1. **Số lượng message type**: tài liệu Phase 2 ghi 78, `MessageType.java` có 71. Bám theo Java.
-2. **Payload rỗng**: `docs/desktop/contracts.md` nói "payload rỗng gửi là `""`", nhưng Java
+1. **Payload rỗng**: `docs/desktop/contracts.md` nói "payload rỗng gửi là `""`", nhưng Java
    `new Message(type, "")` biến chuỗi rỗng thành `NullNode`, nên server thực tế gửi `null`.
    Client TS gửi `""` (server chấp nhận cả hai); decoder chấp nhận cả hai.
 3. **`QUIZ_ROOM_CANCEL` hai chiều**: client gửi `""`, server gửi lý do dạng chuỗi.

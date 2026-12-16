@@ -20,7 +20,6 @@ import {
   registerAppScheme
 } from './security'
 import { registerControlHandlers } from './ipc/register-control-handlers'
-import { registerMediaHandlers } from './ipc/register-media-handlers'
 import { createMainWindow, focusMainWindow } from './window'
 
 const APP_USER_MODEL_ID = 'com.nihongoquest.desktop'
@@ -61,7 +60,7 @@ function buildDevelopmentMenu(): Menu {
  * cũng đã tắt trong `webPreferences` (xem `window.ts`).
  *
  * Không có kênh IPC nào cho reload/điều khiển cửa sổ: bề mặt renderer chỉ có
- * `connect|disconnect|send|getStatus|onEvent|media|app`. Renderer vẫn có thể tự gọi
+ * `connect|disconnect|send|getStatus|onEvent|app`. Renderer vẫn có thể tự gọi
  * `location.reload()` (error boundary), và main phải chịu được việc đó: trạng thái kết nối
  * là của main nên vẫn đúng sau reload, và một lệnh `connect` mới sẽ đóng kênh cũ rồi mở kênh
  * mới. Hợp đồng này được ghi ở `docs/desktop/architecture.md` §5.2.
@@ -94,13 +93,10 @@ if (!hasSingleInstanceLock) {
   app.quit()
 } else {
   let disposeControlHandlers: (() => void) | null = null
-  let disposeMediaHandlers: (() => void) | null = null
 
   const dispose = (): void => {
     disposeControlHandlers?.()
     disposeControlHandlers = null
-    disposeMediaHandlers?.()
-    disposeMediaHandlers = null
   }
 
   applyWebContentsHardening()
@@ -125,7 +121,6 @@ if (!hasSingleInstanceLock) {
     // Mở lại cửa sổ trên macOS (dock). IPC phải có handler trước khi renderer gọi lần đầu,
     // nên đăng ký lại nếu lần trước đã dispose.
     if (!disposeControlHandlers) disposeControlHandlers = registerControlHandlers()
-    if (!disposeMediaHandlers) disposeMediaHandlers = registerMediaHandlers()
     createMainWindow()
   })
 
@@ -141,8 +136,6 @@ if (!hasSingleInstanceLock) {
       // tồn tại trong lúc cửa sổ ra đời và accelerator vẫn bấm được.
       applyApplicationMenu()
       disposeControlHandlers = registerControlHandlers()
-      // Media (camera) tách khỏi kênh điều khiển: cùng vòng đời, prefix `nq:media:*`.
-      disposeMediaHandlers = registerMediaHandlers()
       createMainWindow()
     })
     .catch((error: unknown) => {

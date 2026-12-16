@@ -11,16 +11,15 @@ import java.net.Socket;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ClientHandlerTrafficTest {
-    @Test void redactsMediaTicketFromTrafficWire() throws Exception {
+    @Test void redactsPasswordFromTrafficWire() throws Exception {
         ClientHandler handler = new ClientHandler(new Socket());
         Method method = ClientHandler.class.getDeclaredMethod("safeWire", Message.class);
         method.setAccessible(true);
-        String token = "very-secret-media-ticket";
-        Message message = new Message(MessageType.PROCTOR_MEDIA_SESSION,
-                Payloads.toJson(new Payloads.ProctorMediaSession("123456",
-                        Payloads.MediaRole.PUBLISHER, 5001, token, 12345)));
+        String secret = "very-secret-password";
+        Message message = new Message(MessageType.LOGIN,
+                Payloads.credentials("sakura", secret));
         String wire = (String) method.invoke(handler, message);
-        assertFalse(wire.contains(token));
+        assertFalse(wire.contains(secret));
         assertTrue(wire.contains("***"));
     }
 }

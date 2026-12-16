@@ -1,5 +1,6 @@
 package com.nihongoquest.client.ranked.battle;
 
+import com.nihongoquest.client.ui.GameSound;
 import com.nihongoquest.client.ui.UiMotion;
 
 import com.nihongoquest.client.ClientApp;
@@ -75,6 +76,7 @@ public class BattleController {
     private Timeline countdownTimeline;
     private long countdownStartedNanos;
     private long countdownDurationMillis;
+    private long lastTickSecond = -1;
     private long matchCountdownDurationMillis;
     private long matchCountdownStartedNanos;
     private String roomId;
@@ -224,14 +226,17 @@ public class BattleController {
                 timeProgressBar.setProgress(0);
                 timeLabel.setText("Hết giờ");
                 setAnswerFeedback("Hết giờ — đáp án đúng được tô xanh.", null);
+                GameSound.play(GameSound.Effect.TIME_UP);
             } else if (!correct) {
                 answerButtons.get(chosenIndex).getStyleClass().add("answer-wrong");
                 UiMotion.shake(answerButtons.get(chosenIndex));
+                GameSound.play(GameSound.Effect.WRONG);
                 timeLabel.setText("Sai");
                 setAnswerFeedback("Chưa đúng — đáp án đúng được tô xanh. Câu tiếp theo sau 2 giây.",
                         "status-error");
             } else {
                 timeLabel.setText("Đúng");
+                GameSound.play(GameSound.Effect.CORRECT);
                 setAnswerFeedback("Chính xác!", "status-success");
                 preserveFeedbackForNextQuestion = true;
                 feedbackClear = new PauseTransition(Duration.millis(600));
@@ -274,6 +279,7 @@ public class BattleController {
         stopCountdown();
         countdownDurationMillis = questionSeconds * 1_000L;
         countdownStartedNanos = System.nanoTime();
+        lastTickSecond = -1;
         matchCountdownDurationMillis = matchSeconds * 1_000L;
         matchCountdownStartedNanos = countdownStartedNanos;
         timeProgressBar.setProgress(1);
@@ -292,7 +298,12 @@ public class BattleController {
         long matchElapsedMillis = (System.nanoTime() - matchCountdownStartedNanos) / 1_000_000L;
         long matchRemainingMillis = Math.max(0, matchCountdownDurationMillis - matchElapsedMillis);
         timeProgressBar.setProgress((double) remainingMillis / countdownDurationMillis);
-        timeLabel.setText(((remainingMillis + 999) / 1_000) + "s");
+        long secondsLeft = (remainingMillis + 999) / 1_000;
+        timeLabel.setText(secondsLeft + "s");
+        if (secondsLeft > 0 && secondsLeft <= 5 && secondsLeft != lastTickSecond) {
+            lastTickSecond = secondsLeft;
+            GameSound.play(GameSound.Effect.TICK);
+        }
         matchTimeLabel.setText(formatSeconds((int) ((matchRemainingMillis + 999) / 1_000)));
         if (remainingMillis == 0) {
             stopCountdown();

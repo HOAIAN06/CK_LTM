@@ -13,50 +13,6 @@
 import type { MessageType } from './message-types'
 
 // ---------------------------------------------------------------------------------------------
-// Enums (Payloads.java)
-// ---------------------------------------------------------------------------------------------
-
-export const CAMERA_STATUSES = [
-  'NOT_REQUIRED',
-  'NOT_APPLICABLE',
-  'INITIALIZING',
-  'READY',
-  'DENIED',
-  'NOT_FOUND',
-  'FAILED',
-  'LOST',
-  'BLOCKED',
-  'STOPPED'
-] as const
-
-export type CameraStatus = (typeof CAMERA_STATUSES)[number]
-
-export const CALIBRATION_STATUSES = ['NOT_REQUIRED', 'PENDING', 'READY', 'FAILED'] as const
-
-export type CalibrationStatus = (typeof CALIBRATION_STATUSES)[number]
-
-export const PROCTOR_EVENT_TYPES = [
-  'NO_FACE',
-  'MULTIPLE_FACES',
-  'LOOKING_AWAY',
-  'PHONE_DETECTED',
-  'CAMERA_BLOCKED',
-  'APP_FOCUS_LOST',
-  'APP_MINIMIZED'
-] as const
-
-export type ProctorEventType = (typeof PROCTOR_EVENT_TYPES)[number]
-
-export const PROCTOR_SEVERITIES = ['WARNING', 'EVIDENCE'] as const
-
-export type ProctorSeverity = (typeof PROCTOR_SEVERITIES)[number]
-
-/** `Payloads.MediaRole` (JSON enum). Distinct from `MediaProtocol.Role` byte codes. */
-export const MEDIA_ROLES = ['PUBLISHER', 'HOST_SUBSCRIBER'] as const
-
-export type MediaRole = (typeof MEDIA_ROLES)[number]
-
-// ---------------------------------------------------------------------------------------------
 // Auth, profile, leaderboard, history
 // ---------------------------------------------------------------------------------------------
 
@@ -326,7 +282,6 @@ export interface QuizRoomCreateRequest {
   quizSetId: number
   durationMinutes: number
   hostPlays: boolean
-  proctoringEnabled: boolean
 }
 
 export interface QuizRoomJoinRequest {
@@ -343,9 +298,6 @@ export interface QuizLobbyPlayer {
   host: boolean
   playing: boolean
   connected: boolean
-  cameraStatus: CameraStatus
-  calibrationStatus: CalibrationStatus
-  warningCount: number
 }
 
 export interface QuizLobbyData {
@@ -354,7 +306,6 @@ export interface QuizLobbyData {
   hostUsername: string
   currentUserHost: boolean
   hostPlays: boolean
-  proctoringEnabled: boolean
   started: boolean
   playerCount: number
   members: QuizLobbyPlayer[]
@@ -371,7 +322,6 @@ export interface QuizRoomStarted {
   durationSeconds: number
   playing: boolean
   host: boolean
-  proctoringEnabled: boolean
 }
 
 export interface QuizQuestionData {
@@ -419,72 +369,97 @@ export interface QuizLeaderboardData {
   entries: QuizLeaderboardEntry[]
 }
 
+export interface QuizForfeitData {
+  pin: string
+  userId: number
+}
+
+export interface QuizRoomResultData {
+  pin: string
+  endReason: string
+  entries: QuizLeaderboardEntry[]
+  forfeitedUserIds: number[]
+}
+
+export interface QuizRoomChoiceStats {
+  choiceId: number
+  position: number
+  content: string
+  correct: boolean
+  selectedCount: number
+}
+
+export interface QuizRoomQuestionStats {
+  questionId: number
+  position: number
+  content: string
+  presentations: number
+  answersSubmitted: number
+  correctAnswers: number
+  incorrectAnswers: number
+  timedOut: number
+  accuracyPercent: number
+  averageResponseMillis: number
+  choices: QuizRoomChoiceStats[]
+}
+
+export interface QuizRoomPlayerStats {
+  userId: number
+  username: string
+  rank: number
+  score: number
+  questionsPresented: number
+  answersSubmitted: number
+  correctAnswers: number
+  timedOut: number
+  accuracyPercent: number
+  averageResponseMillis: number
+  forfeited: boolean
+  connected: boolean
+}
+
+export interface QuizRoomHostReport {
+  reportId: string
+  pin: string
+  title: string
+  startedAtEpochMillis: number
+  finishedAtEpochMillis: number
+  configuredDurationSeconds: number
+  elapsedSeconds: number
+  endReason: string
+  players: QuizRoomPlayerStats[]
+  questions: QuizRoomQuestionStats[]
+}
+
+export interface QuizRoomReportSummary {
+  reportId: string
+  pin: string
+  title: string
+  finishedAtEpochMillis: number
+  elapsedSeconds: number
+  playerCount: number
+  endReason: string
+}
+
+export interface QuizRoomReportListRequest {
+  offset: number
+}
+
+export interface QuizRoomReportListData {
+  reports: QuizRoomReportSummary[]
+  nextOffset: number
+  hasMore: boolean
+}
+
+export interface QuizRoomReportRequest {
+  reportId: string
+}
+
 export interface QuizRejoinData {
   lobby: QuizLobbyData
   running: boolean
   playing: boolean
-  proctoringEnabled: boolean
   remainingSeconds: number
-}
-
-// ---------------------------------------------------------------------------------------------
-// Proctoring
-// ---------------------------------------------------------------------------------------------
-
-export interface ProctorStatusReport {
-  pin: string
-  cameraStatus: CameraStatus
-  calibrationStatus: CalibrationStatus
-  /** Free-form, client supplied; may be empty. */
-  detail: string | null
-  observedAtEpochMillis: number
-}
-
-export interface ProctorStatusUpdate {
-  pin: string
-  userId: number
-  username: string
-  cameraStatus: CameraStatus
-  calibrationStatus: CalibrationStatus
-  connected: boolean
-  warningCount: number
-  serverTimeEpochMillis: number
-}
-
-export interface ProctorEventReport {
-  pin: string
-  eventId: string
-  type: ProctorEventType
-  severity: ProctorSeverity
-  frameSequence: number
-  occurredAtEpochMillis: number
-  durationMillis: number
-  confidence: number
-}
-
-export interface ProctorEventData {
-  pin: string
-  eventId: string
-  userId: number
-  username: string
-  type: ProctorEventType
-  severity: ProctorSeverity
-  frameSequence: number
-  clientOccurredAtEpochMillis: number
-  serverReceivedAtEpochMillis: number
-  durationMillis: number
-  confidence: number
-  warningCount: number
-}
-
-export interface ProctorMediaSession {
-  pin: string
-  role: MediaRole
-  /** Media TCP port decided by the server (control port + 1, or ephemeral in tests). */
-  mediaPort: number
-  /** One-shot secret: never log, never persist, never forward to the renderer. */
-  ticket: string
-  expiresAtEpochMillis: number
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -514,6 +489,7 @@ export interface ClientToServerPayloadMap {
   FIND_MATCH: FindMatchRequest
   CANCEL_MATCH: ''
   ANSWER: AnswerData
+  MATCH_FORFEIT: ''
   QUIZ_SET_LIST: QuizSetListRequest
   QUIZ_SET_GET: QuizSetId
   QUIZ_SET_SAVE: QuizSetEdit
@@ -523,10 +499,11 @@ export interface ClientToServerPayloadMap {
   QUIZ_ROOM_JOIN: QuizRoomJoinRequest
   QUIZ_ROOM_START: ''
   QUIZ_ANSWER: QuizAnswerData
+  QUIZ_ROOM_FORFEIT: ''
+  QUIZ_REPORT_LIST: QuizRoomReportListRequest
+  QUIZ_REPORT_GET: QuizRoomReportRequest
   QUIZ_ROOM_LEAVE: ''
   QUIZ_ROOM_CANCEL: ''
-  PROCTOR_STATUS_REPORT: ProctorStatusReport
-  PROCTOR_EVENT_REPORT: ProctorEventReport
 }
 
 /**
@@ -575,15 +552,18 @@ export interface ServerToClientPayloadMap {
   QUIZ_ROOM_START: QuizRoomStarted
   QUIZ_QUESTION: QuizQuestionData
   QUIZ_ANSWER_RESULT: QuizAnswerResult
+  QUIZ_ROOM_FORFEIT_UPDATE: QuizForfeitData
   QUIZ_LEADERBOARD: QuizLeaderboardData
+  QUIZ_REPORT_LIST_RESULT: QuizRoomReportListData
+  QUIZ_REPORT_GET_RESULT: QuizRoomHostReport
+  QUIZ_REPORT_ERROR: string
+  QUIZ_ROOM_HOST_REPORT: QuizRoomHostReport
+  QUIZ_ROOM_RESULT: QuizRoomResultData
   /** Always `finished: true`. */
   QUIZ_ROOM_FINISHED: QuizLeaderboardData
   QUIZ_REJOINED: QuizRejoinData
   /** Reason string, not an error code: `HOST_CANCELLED` or `SERVER_STOPPED`. */
   QUIZ_ROOM_CANCEL: string
-  PROCTOR_STATUS_UPDATE: ProctorStatusUpdate
-  PROCTOR_EVENT: ProctorEventData
-  PROCTOR_MEDIA_SESSION: ProctorMediaSession
   QUIZ_ERROR: string
 }
 
@@ -607,6 +587,7 @@ export const CLIENT_TO_SERVER_TYPES = [
   'FIND_MATCH',
   'CANCEL_MATCH',
   'ANSWER',
+  'MATCH_FORFEIT',
   'QUIZ_SET_LIST',
   'QUIZ_SET_GET',
   'QUIZ_SET_SAVE',
@@ -616,10 +597,11 @@ export const CLIENT_TO_SERVER_TYPES = [
   'QUIZ_ROOM_JOIN',
   'QUIZ_ROOM_START',
   'QUIZ_ANSWER',
+  'QUIZ_ROOM_FORFEIT',
+  'QUIZ_REPORT_LIST',
+  'QUIZ_REPORT_GET',
   'QUIZ_ROOM_LEAVE',
-  'QUIZ_ROOM_CANCEL',
-  'PROCTOR_STATUS_REPORT',
-  'PROCTOR_EVENT_REPORT'
+  'QUIZ_ROOM_CANCEL'
 ] as const satisfies readonly MessageType[]
 
 export type ClientToServerType = (typeof CLIENT_TO_SERVER_TYPES)[number]
@@ -663,13 +645,16 @@ export const SERVER_TO_CLIENT_TYPES = [
   'QUIZ_ROOM_START',
   'QUIZ_QUESTION',
   'QUIZ_ANSWER_RESULT',
+  'QUIZ_ROOM_FORFEIT_UPDATE',
   'QUIZ_LEADERBOARD',
+  'QUIZ_REPORT_LIST_RESULT',
+  'QUIZ_REPORT_GET_RESULT',
+  'QUIZ_REPORT_ERROR',
+  'QUIZ_ROOM_HOST_REPORT',
+  'QUIZ_ROOM_RESULT',
   'QUIZ_ROOM_FINISHED',
   'QUIZ_REJOINED',
   'QUIZ_ROOM_CANCEL',
-  'PROCTOR_STATUS_UPDATE',
-  'PROCTOR_EVENT',
-  'PROCTOR_MEDIA_SESSION',
   'QUIZ_ERROR'
 ] as const satisfies readonly MessageType[]
 

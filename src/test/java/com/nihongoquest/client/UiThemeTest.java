@@ -28,7 +28,7 @@ class UiThemeTest {
         for (String selector : new String[]{
                 ".button:hover", ".button:pressed", ".button:focused", ".button:disabled",
                 ".status-success", ".status-error", ".loading-state", ".empty-state",
-                ".answer-correct", ".answer-wrong", ".camera-warning"}) {
+                ".answer-correct", ".answer-wrong"}) {
             assertTrue(css.contains(selector), "Thiếu UI state: " + selector);
         }
     }
@@ -85,8 +85,7 @@ class UiThemeTest {
         String css = loadSharedTheme();
         for (String selector : new String[]{
                 ".skeleton-line", ".skeleton-card", ".toast-card", ".rank-badge",
-                ".countdown-critical", ".toast-banner", ".camera-tile.camera-ok",
-                ".camera-tile.camera-warning", ".camera-tile.camera-error",
+                ".countdown-critical", ".toast-banner",
                 ".nav-icon", ".sidebar-logo", ".sidebar-section-label", ".header-accent"}) {
             assertTrue(css.contains(selector), "Thiếu component theme v2: " + selector);
         }
@@ -100,11 +99,10 @@ class UiThemeTest {
                 ".connection-status-pill",
                 ".home-hero-card", ".home-mode-card", ".home-stat-value",
                 ".quiz-action-card", ".quiz-steps-bar", ".pin-field",
-                ".lobby-player-card", ".lobby-pin-panel", ".chip-camera-ok",
+                ".lobby-player-card", ".lobby-pin-panel",
                 ".lobby-action-bar",
                 ".battle-hud", ".question-card", ".answer-letter",
-                ".battle-side-panel", ".leaderboard-row.leaderboard-me",
-                ".camera-caption"}) {
+                ".battle-side-panel", ".leaderboard-row.leaderboard-me"}) {
             assertTrue(css.contains(selector), "Thiếu component Phase 2: " + selector);
         }
     }

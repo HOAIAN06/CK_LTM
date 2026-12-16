@@ -158,7 +158,6 @@ describe('QuizRoute', () => {
           hostUsername: 'binh_tran',
           currentUserHost: false,
           hostPlays: true,
-          proctoringEnabled: false,
           started: false,
           playerCount: 2,
           members: []
@@ -167,21 +166,5 @@ describe('QuizRoute', () => {
     })
 
     expect(screen.getByText('sảnh chờ')).toBeTruthy()
-  })
-
-  it('prevents proctoring + hostPlays before the server has to reject it', () => {
-    renderRoute()
-    const hostPlays = screen.getByRole('switch', { name: /Host cũng chơi/ })
-    const proctoring = screen.getByRole('switch', { name: /Giám sát camera/ })
-
-    expect(hostPlays.getAttribute('aria-checked')).toBe('true')
-
-    fireEvent.click(proctoring)
-    expect(proctoring.getAttribute('aria-checked')).toBe('true')
-    expect(hostPlays.getAttribute('aria-checked')).toBe('false')
-    expect((hostPlays as HTMLButtonElement).disabled).toBe(true)
-
-    fireEvent.click(proctoring)
-    expect((hostPlays as HTMLButtonElement).disabled).toBe(false)
   })
 })

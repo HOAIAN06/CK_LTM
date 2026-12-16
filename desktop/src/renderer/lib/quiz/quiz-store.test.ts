@@ -33,7 +33,6 @@ function lobby(overrides: Partial<QuizLobbyData> = {}): QuizLobbyData {
     hostUsername: 'minh_anh',
     currentUserHost: true,
     hostPlays: true,
-    proctoringEnabled: false,
     started: false,
     playerCount: 2,
     members: [
@@ -42,20 +41,14 @@ function lobby(overrides: Partial<QuizLobbyData> = {}): QuizLobbyData {
         username: 'minh_anh',
         host: true,
         playing: true,
-        connected: true,
-        cameraStatus: 'NOT_REQUIRED',
-        calibrationStatus: 'NOT_REQUIRED',
-        warningCount: 0
+        connected: true
       },
       {
         userId: 8,
         username: 'binh_tran',
         host: false,
         playing: true,
-        connected: true,
-        cameraStatus: 'NOT_REQUIRED',
-        calibrationStatus: 'NOT_REQUIRED',
-        warningCount: 0
+        connected: true
       }
     ],
     ...overrides
@@ -140,13 +133,12 @@ describe('quiz store — create / join / start', () => {
     await useQuizStore.getState().createRoom({
       quizSetId: 4,
       durationMinutes: 3,
-      hostPlays: true,
-      proctoringEnabled: false
+      hostPlays: true
     })
 
     expect(bridge.send).toHaveBeenCalledWith({
       type: 'QUIZ_ROOM_CREATE',
-      payload: { quizSetId: 4, durationMinutes: 3, hostPlays: true, proctoringEnabled: false }
+      payload: { quizSetId: 4, durationMinutes: 3, hostPlays: true }
     })
     expect(useQuizStore.getState().createPending).toBe(true)
 
@@ -179,8 +171,7 @@ describe('quiz store — create / join / start', () => {
         title: 'Luyện N5',
         durationSeconds: 180,
         playing: true,
-        host: true,
-        proctoringEnabled: false
+        host: true
       }
     })
 
@@ -194,12 +185,11 @@ describe('quiz store — create / join / start', () => {
     await useQuizStore.getState().createRoom({
       quizSetId: 4,
       durationMinutes: 3,
-      hostPlays: false,
-      proctoringEnabled: true
+      hostPlays: false
     })
     useQuizStore.getState().applyServerMessage({
       type: 'QUIZ_ERROR',
-      payload: 'PROCTORING_HOST_CANNOT_PLAY'
+      payload: 'QUIZ_NOT_PUBLISHED'
     })
 
     const state = useQuizStore.getState()
@@ -219,8 +209,7 @@ describe('quiz store — battle', () => {
         title: 'Luyện N5',
         durationSeconds: 300,
         playing: true,
-        host: true,
-        proctoringEnabled: false
+        host: true
       }
     })
     useQuizStore.getState().applyServerMessage({ type: 'QUIZ_QUESTION', payload: question() })
@@ -302,7 +291,6 @@ describe('quiz store — reconnect', () => {
         lobby: lobby(),
         running: true,
         playing: true,
-        proctoringEnabled: false,
         remainingSeconds: 120
       }
     })
@@ -321,7 +309,6 @@ describe('quiz store — reconnect', () => {
         lobby: lobby(),
         running: false,
         playing: true,
-        proctoringEnabled: false,
         remainingSeconds: 0
       }
     })

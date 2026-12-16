@@ -1,15 +1,13 @@
 package com.nihongoquest.client.quiz;
 
+import com.nihongoquest.client.ui.GameSound;
 import com.nihongoquest.client.ui.UiMotion;
 
 import com.nihongoquest.client.ClientApp;
 import com.nihongoquest.client.network.GameClient;
 import com.nihongoquest.client.profile.Player;
-import com.nihongoquest.client.proctor.VideoCanvas;
-import com.nihongoquest.common.media.VisionMetadata;
 import com.nihongoquest.common.protocol.Message;
 import com.nihongoquest.common.protocol.Payloads;
-import com.nihongoquest.ui.Icons;
 import javafx.animation.KeyFrame;
 import javafx.animation.PauseTransition;
 import javafx.animation.Timeline;
@@ -44,8 +42,6 @@ public class QuizBattleController {
     @FXML private Label questionLabel;
     @FXML private Label questionTimeLabel;
     @FXML private Label statusLabel;
-    @FXML private Label cameraBanner;
-    @FXML private Label toastLabel;
     @FXML private ProgressBar questionProgress;
     @FXML private Button answerAButton;
     @FXML private Button answerBButton;
@@ -60,9 +56,6 @@ public class QuizBattleController {
     @FXML private Label resultMessageLabel;
     @FXML private Label resultScoreLabel;
     @FXML private ListView<Payloads.QuizLeaderboardEntry> resultLeaderboardList;
-    @FXML private StackPane cameraPreviewHolder;
-    @FXML private VBox cameraSection;
-    @FXML private Label cameraCaption;
 
     private ClientApp app;
     private GameClient gameClient;
@@ -84,7 +77,6 @@ public class QuizBattleController {
     private void initialize() {
         answerButtons = List.of(answerAButton, answerBButton, answerCButton, answerDButton);
         decorateAnswerButtons();
-        cameraCaption.setGraphic(Icons.icon(Icons.CAMERA));
         leaderboardList.setCellFactory(ignored -> new LeaderboardCell());
         resultLeaderboardList.setCellFactory(ignored -> new LeaderboardCell());
     }
@@ -108,30 +100,6 @@ public class QuizBattleController {
         this.gameClient = gameClient;
         this.player = player;
         this.room = room;
-        if (room.proctoringEnabled() && room.playing()) {
-            app.getProctoringCoordinator().setToastListener(this::showToast);
-            app.getProctoringCoordinator().setCameraStatusListener(status -> Platform.runLater(() -> {
-                boolean problem = status != Payloads.CameraStatus.READY
-                        && status != Payloads.CameraStatus.INITIALIZING;
-                cameraBanner.setVisible(problem); cameraBanner.setManaged(problem);
-                cameraBanner.setText(problem ? "Camera: " + status : "");
-                // Phản hồi theo trạng thái camera (chỉ animation, không phát âm thanh).
-                if (status == Payloads.CameraStatus.READY) {
-                    UiMotion.fadeIn(cameraPreviewHolder);
-                }
-            }));
-            if (!room.host()) {
-                VideoCanvas preview = new VideoCanvas(298, 168);
-                cameraPreviewHolder.getChildren().setAll(preview);
-                cameraPreviewHolder.setVisible(true);
-                cameraPreviewHolder.setManaged(true);
-                cameraSection.setVisible(true);
-                cameraSection.setManaged(true);
-                app.getProctoringCoordinator().setPreviewListener(frame -> preview.setFrame(frame.image()));
-                app.getProctoringCoordinator().setVisionListener(preview::setVision);
-                preview.setHud("Camera của bạn • 640×480 / 15 FPS");
-            }
-        }
         titleLabel.setText(room.title());
         pinLabel.setText(room.pin());
         roomTimeLabel.setText(formatSeconds(room.durationSeconds()));
@@ -149,15 +117,6 @@ public class QuizBattleController {
             setAnswersDisabled(true);
             showError("Mất kết nối. Đăng nhập lại trước khi hết giờ để tiếp tục.");
         }));
-    }
-
-    private void showToast(String text) {
-        toastLabel.setText(text);
-        toastLabel.setVisible(true);
-        toastLabel.setManaged(true);
-        PauseTransition hide = new PauseTransition(Duration.seconds(4));
-        hide.setOnFinished(ignored -> { toastLabel.setVisible(false); toastLabel.setManaged(false); });
-        hide.play();
     }
 
     @FXML
@@ -179,7 +138,6 @@ public class QuizBattleController {
         }
         if (room.host()) gameClient.cancelQuizRoom();
         else gameClient.leaveQuizRoom();
-        app.getProctoringCoordinator().stopRoom();
         app.showHome();
     }
 
@@ -227,7 +185,7 @@ public class QuizBattleController {
                     }
                 }
             }
-            case QUIZ_ROOM_CANCEL -> { app.getProctoringCoordinator().stopRoom(); app.showHome(); }
+            case QUIZ_ROOM_CANCEL -> app.showHome();
             case QUIZ_ERROR -> {
                 if (!finished && room.playing()) forfeitButton.setDisable(false);
                 showError(QuizRoomUi.errorText(message.payloadText()));
@@ -282,7 +240,9 @@ public class QuizBattleController {
         statusLabel.getStyleClass().removeAll("status-success", "status-error");
         if (result.chosenChoiceId() == null) {
             statusLabel.setText("Hết giờ");
+            GameSound.play(GameSound.Effect.TIME_UP);
         } else if (result.correct()) {
+            GameSound.play(GameSound.Effect.CORRECT);
             statusLabel.setText("Chính xác! +" + result.scoreAwarded() + " điểm");
             statusLabel.getStyleClass().add("status-success");
             preserveStatusForNextQuestion = true;
@@ -293,6 +253,7 @@ public class QuizBattleController {
             });
             answerStatusClear.play();
         } else {
+            GameSound.play(GameSound.Effect.WRONG);
             statusLabel.setText("Chưa đúng — đáp án đúng được tô xanh. Câu tiếp theo sau 2 giây.");
             statusLabel.getStyleClass().add("status-error");
         }
@@ -313,7 +274,6 @@ public class QuizBattleController {
         leaveButton.setDisable(true);
         stopCountdown();
         setAnswersDisabled(true);
-        app.getProctoringCoordinator().stopRoom();
         questionLabel.setText("Bạn đã đầu hàng");
         statusLabel.setText("Đang chờ những người chơi còn lại hoàn thành.");
     }
@@ -321,7 +281,6 @@ public class QuizBattleController {
     private void showFinished(Payloads.QuizRoomResultData board) {
         if (finished || !room.pin().equals(board.pin())) return;
         finished = true;
-        app.getProctoringCoordinator().stopRoom();
         stopCountdown();
         setAnswersDisabled(true);
         showLeaderboard(new Payloads.QuizLeaderboardData(board.pin(), true, board.entries()));
@@ -343,6 +302,14 @@ public class QuizBattleController {
             case "HÒA!" -> "result-draw";
             default -> "result-lose";
         });
+        // Host chỉ điều khiển phòng, không chơi nên không phát âm thắng/thua.
+        if (room.playing()) {
+            GameSound.playResult(switch (resultTitleLabel.getText()) {
+                case "CHIẾN THẮNG!" -> "WIN";
+                case "HÒA!" -> "DRAW";
+                default -> "LOSE";
+            });
+        }
         resultMessageLabel.setText(switch (board.endReason() == null ? "" : board.endReason()) {
             case "FORFEIT" -> board.forfeitedUserIds().contains(player.id())
                     ? "Bạn đã đầu hàng." : "Trận đấu kết thúc sau khi đối thủ đầu hàng.";
@@ -388,6 +355,7 @@ public class QuizBattleController {
         if (secondsLeft <= 5 && secondsLeft != lastCountdownSecond) {
             lastCountdownSecond = secondsLeft;
             UiMotion.countdown(questionTimeLabel);
+            if (secondsLeft > 0 && room.playing()) GameSound.play(GameSound.Effect.TICK);
         }
         if (questionRemaining == 0) {
             stopCountdown();

@@ -384,7 +384,7 @@ chuyển động.
 - [x] Tương phản chữ ≥ 4.5:1 ở cả hai theme (tertiary 4.6:1 là mức thấp nhất, dùng cho meta ngắn).
 - [x] Viền/đường kẻ và trạng thái tương tác đạt ≥ 3:1 và khác biệt ở cả hai theme.
 - [x] Focus ring 2px + offset 2px; `.nq-focusable` vẽ quầng hai lớp trên nền màu để không chìm.
-- [x] Không có thông tin chỉ bằng màu: badge có chữ, timer có số, camera/connection có nhãn.
+- [x] Không có thông tin chỉ bằng màu: badge có chữ, timer có số, trạng thái kết nối có nhãn.
 - [x] Dialog/Sheet: `role="dialog"`, `aria-modal`, focus trap, Escape, trả focus, khoá cuộn nền.
 - [x] Danh sách/menu: `combobox`+`listbox`+`option`, `aria-activedescendant`, roving tabindex cho
       nav/tab/segmented.

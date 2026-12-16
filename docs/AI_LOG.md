@@ -1,5 +1,36 @@
 # AI_LOG — Nhật ký lỗi và bằng chứng
 
+## [2026-12-17 03:58 Asia/Saigon] [FIXED]
+- Task: gỡ bỏ hoàn toàn chức năng camera / giám sát / nhận diện khuôn mặt trên cả JavaFX client,
+  Java server và Electron desktop theo yêu cầu người dùng (D-025).
+- Thay đổi:
+  - Xóa `common/media/`, `server/media/`, `client/proctor/`, `ProctorDashboardController`,
+    `proctor-dashboard.fxml`, `resources/models/proctoring/` (5 model ONNX), license YOLOX/OMZ,
+    `docs/proctoring.md`, các test proctoring/media.
+  - Gỡ `javacv`/`opencv`/`openblas`/`ffmpeg` khỏi `pom.xml`; gỡ `PROCTOR_*` và `DEFAULT_MEDIA_PORT`
+    khỏi protocol; gỡ UI camera/giám sát khỏi Menu/Lobby/Battle/Home/CSS.
+  - Electron (`desktop/`): xóa `features/proctor/`, `proctor-dashboard-route.tsx`, `main/media/`,
+    media IPC/preload/protocol, `docs/desktop/proctoring.md`; đồng bộ `MessageType` (76 type).
+- Bằng chứng: `mvnw.cmd clean test` (JDK 21) → **121 test pass**, BUILD SUCCESS;
+  `desktop/` → `npm run typecheck` PASS, `npm test` **34 file / 380 test pass**, `npm run build` PASS.
+
+## [2026-12-17 03:39 Asia/Saigon] [OPEN]
+- Runtime: Ranked 1v1 user2 vs user1, một người đầu hàng; server log
+  `ERROR: new row for relation "matches" violates check constraint "matches_end_reason_check"`
+  với `end_reason=FORFEIT`. Hai client vẫn nhận WIN/LOSE (đúng thiết kế), chỉ không lưu DB.
+- Giả thuyết: database Supabase thật chưa chạy `sql/migrations/20261209_add_forfeit_end_reason.sql`
+  (schema mới đã cho phép `FORFEIT`).
+- Bước tiếp theo: chạy migration đó (và `20261209_add_quiz_room_reports.sql` nếu chưa có) trong
+  Supabase SQL Editor, rồi demo lại đầu hàng.
+
+## [2026-12-17 03:45 Asia/Saigon] [FIXED]
+- Task: bật lại âm thanh gameplay theo yêu cầu mới của người dùng (D-024, thay D-012/D-015).
+- Thay đổi: `GameSound` (javax.sound.sampled, PCM runtime, thread daemon), nối vào
+  `BattleController`, `ResultController`, `QuizBattleController`; thêm `GameSoundTest`.
+- Lỗi gặp khi làm: file viết lại bằng PowerShell `Set-Content -Encoding UTF8` có BOM →
+  javac báo `illegal character '\ufeff'`; đã ghi lại bằng UTF-8 không BOM.
+- Bằng chứng: `mvnw.cmd clean test` JDK 21 → 157 test pass, BUILD SUCCESS.
+
 ## [2026-11-15 13:10 Asia/Saigon] [FIXED]
 - Task/commit: Calm Study visual correction trên nhánh `feature/ui-quiz-flow`, chưa commit.
 - Bước tái hiện: rà soát UI theo UI UX Pro Max; kiểm tra `style.css` và FXML của đấu hạng,

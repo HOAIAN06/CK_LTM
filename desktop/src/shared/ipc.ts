@@ -24,14 +24,7 @@ export const IPC_CHANNELS = {
   /** renderer → main, invoke */
   status: 'nq:status',
   /** main → renderer, webContents.send */
-  event: 'nq:event',
-  /**
-   * renderer → main, invoke (giai đoạn camera).
-   * Tên được giữ theo hợp đồng nhưng **chưa có handler nào** ở main; preload không expose.
-   */
-  mediaPublishFrame: 'nq:media:publish-frame',
-  /** main → renderer, webContents.send (giai đoạn camera). Chưa dùng. */
-  mediaFrame: 'nq:media:frame'
+  event: 'nq:event'
 } as const
 
 export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS]
@@ -141,47 +134,6 @@ export interface AppInfo {
   platform: NqPlatform
   /** `false` khi chạy từ source bằng electron-vite. */
   packaged: boolean
-}
-
-/**
- * Khung hình media đi qua IPC (giai đoạn camera).
- *
- * CHƯA ĐƯỢC EXPOSE qua `window.nq` — không có `media` trong `NqBridge` (xem lý do bên dưới).
- * Kiểu được giữ lại để camera dùng ngay khi handler main (`src/main/media/**`) tồn tại.
- *
- * HỢP ĐỒNG TẠM THỜI: hình dạng này do architecture đề xuất trong Phase 2 và có thể
- * được camera tinh chỉnh (thêm trường là additive). Quy ước bắt buộc:
- * - `data` là frame ĐÃ encode (JPEG), không phải bitmap thô.
- * - `sequence` tăng đơn điệu theo từng publisher; bên nhận được phép bỏ frame cũ.
- * - Không giữ frame cũ trong hàng đợi: chỉ frame mới nhất có ý nghĩa.
- */
-export interface MediaFrameMeta {
-  sequence: number
-  /** Epoch ms lúc capture. */
-  capturedAt: number
-  width: number
-  height: number
-  /** MIME của `data`, ví dụ `image/jpeg`. */
-  mimeType: string
-}
-
-export interface MediaFrame {
-  meta: MediaFrameMeta
-  data: ArrayBuffer
-}
-
-/**
- * Bề mặt media DỰ KIẾN cho giai đoạn camera.
- *
- * Không được nối vào `NqBridge` cho tới khi main process thật sự có handler
- * `nq:media:publish-frame`: expose một API không hoạt động sẽ khiến renderer gọi vào
- * channel không có handler và nhận lỗi khó hiểu. `preload/index.ts` chỉ expose những gì đã chạy.
- */
-export interface NqMediaBridge {
-  /** Gửi frame đã encode lên main để chuyển tiếp theo kênh media riêng. */
-  publishFrame(frame: MediaFrame): Promise<NqResult>
-  /** Nhận frame từ người chơi khác; trả về hàm huỷ đăng ký. */
-  onFrame(listener: (frame: MediaFrame) => void): () => void
 }
 
 /**

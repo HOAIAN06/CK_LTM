@@ -40,5 +40,5 @@ display nhưng vẫn chụp được bằng Chromium headless.
 
 - Chromium trên Linux không có font Be Vietnam Pro / Noto Sans JP của Windows; ảnh chỉ dùng để
   kiểm tra bố cục, màu, tương phản và trạng thái — **không** kết luận về font/DPI cuối cùng.
-- Không chụp được cửa sổ Electron thật (frameless, `titleBarOverlay`, camera permission).
+- Không chụp được cửa sổ Electron thật (frameless, `titleBarOverlay`).
   Việc đó vẫn phải làm trên Windows 10/11.

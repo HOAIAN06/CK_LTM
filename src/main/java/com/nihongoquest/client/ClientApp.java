@@ -10,9 +10,7 @@ import com.nihongoquest.client.leaderboard.LeaderboardController;
 import com.nihongoquest.client.network.GameClient;
 import com.nihongoquest.client.profile.Player;
 import com.nihongoquest.client.profile.ProfileController;
-import com.nihongoquest.client.proctor.ProctoringCoordinator;
 import com.nihongoquest.client.quiz.QuizBattleController;
-import com.nihongoquest.client.quiz.ProctorDashboardController;
 import com.nihongoquest.client.quiz.QuizLobbyController;
 import com.nihongoquest.client.quiz.QuizRoomMenuController;
 import com.nihongoquest.client.quiz.QuizRoomReportController;
@@ -60,7 +58,6 @@ public class ClientApp extends Application {
     private AuthenticatedShellController shellController;
     private Object currentController;
     private AuthenticatedRoute currentRoute;
-    private ProctoringCoordinator proctoringCoordinator;
 
     @Override
     public void start(Stage primaryStage) throws IOException {
@@ -69,10 +66,6 @@ public class ClientApp extends Application {
         this.primaryStage = primaryStage;
         primaryStage.setTitle("NihongoQuest");
         gameClient.setGlobalMessageHandler(this::handleGlobalMessage);
-        gameClient.setConnectionLostListener(error -> {
-            if (proctoringCoordinator != null) proctoringCoordinator.stopRoom();
-        });
-        proctoringCoordinator = new ProctoringCoordinator(gameClient, primaryStage);
         showLogin();
         primaryStage.show();
     }
@@ -283,7 +276,6 @@ public class ClientApp extends Application {
     public void showQuizLobby(Payloads.QuizLobbyData lobby) {
         LOGGER.info(() -> "route_quiz_lobby pin=" + maskPin(lobby.pin())
                 + " host=" + lobby.currentUserHost());
-        proctoringCoordinator.enterLobby(lobby);
         try {
             FXMLLoader loader = loader("/client/quiz/quiz-lobby.fxml");
             Parent root = loader.load();
@@ -300,12 +292,6 @@ public class ClientApp extends Application {
     public void showQuizBattle(Payloads.QuizRoomStarted room) {
         LOGGER.info(() -> "route_quiz_started pin=" + maskPin(room.pin())
                 + " host=" + room.host() + " playing=" + room.playing());
-        proctoringCoordinator.setPreviewListener(ignored -> { });
-        if (room.proctoringEnabled() && room.host()) {
-            showProctorDashboard(room);
-            return;
-        }
-        proctoringCoordinator.startRoom(room);
         try {
             FXMLLoader loader = loader("/client/quiz/quiz-battle.fxml");
             Parent root = loader.load();
@@ -315,20 +301,6 @@ public class ClientApp extends Application {
                     AuthenticatedRoute.QUIZ_BATTLE, false, false);
         } catch (IOException e) {
             throw screenError("Thi Quiz", e);
-        }
-    }
-
-    private void showProctorDashboard(Payloads.QuizRoomStarted room) {
-        proctoringCoordinator.startRoom(room);
-        try {
-            FXMLLoader loader = loader("/client/quiz/proctor-dashboard.fxml");
-            Parent root = loader.load();
-            ProctorDashboardController controller = loader.getController();
-            controller.setSession(this, gameClient, room);
-            showInShell(root, controller, "Giám sát Quiz", "PIN " + room.pin(),
-                    AuthenticatedRoute.QUIZ_BATTLE, false, false);
-        } catch (IOException e) {
-            throw screenError("Giám sát Quiz", e);
         }
     }
 
@@ -364,8 +336,6 @@ public class ClientApp extends Application {
         Optional<ButtonType> choice = alert.showAndWait();
         if (choice.isEmpty() || choice.get() != ButtonType.OK) return;
         gameClient.disconnect();
-        proctoringCoordinator.close();
-        proctoringCoordinator = new ProctoringCoordinator(gameClient, primaryStage);
         currentPlayer = null;
         pendingInviteType = null;
         try {
@@ -425,7 +395,6 @@ public class ClientApp extends Application {
     }
 
     private void handleGlobalMessage(Message message) {
-        if (proctoringCoordinator != null && proctoringCoordinator.handleMessage(message)) return;
         if (message.getType() == MessageType.GAME_INVITE_RECEIVED) {
             Payloads.GameInviteReceived invite = Payloads.fromJson(
                     message.getPayload(), Payloads.GameInviteReceived.class);
@@ -488,12 +457,7 @@ public class ClientApp extends Application {
 
     @Override
     public void stop() {
-        if (proctoringCoordinator != null) proctoringCoordinator.close();
         gameClient.disconnect();
-    }
-
-    public ProctoringCoordinator getProctoringCoordinator() {
-        return proctoringCoordinator;
     }
 
     public static void main(String[] args) {

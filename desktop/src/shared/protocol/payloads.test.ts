@@ -70,14 +70,13 @@ describe('payload wire compatibility', () => {
     expect(JSON.parse(encodeMessage(frame))).toEqual({ type: 'CANCEL_MATCH', payload: '' })
   })
 
-  it('decodes a quiz lobby (nested members + enums)', () => {
+  it('decodes a quiz lobby with nested members', () => {
     const lobby: QuizLobbyData = {
       pin: '123456',
       title: 'JLPT N5 — bài 1',
       hostUsername: 'an',
       currentUserHost: true,
       hostPlays: true,
-      proctoringEnabled: false,
       started: false,
       playerCount: 2,
       members: [
@@ -86,20 +85,14 @@ describe('payload wire compatibility', () => {
           username: 'an',
           host: true,
           playing: true,
-          connected: true,
-          cameraStatus: 'NOT_REQUIRED',
-          calibrationStatus: 'NOT_REQUIRED',
-          warningCount: 0
+          connected: true
         },
         {
           userId: 2,
           username: 'binh',
           host: false,
           playing: true,
-          connected: true,
-          cameraStatus: 'NOT_APPLICABLE',
-          calibrationStatus: 'NOT_REQUIRED',
-          warningCount: 0
+          connected: true
         }
       ]
     }
@@ -159,22 +152,6 @@ describe('payload wire compatibility', () => {
     expect(message.payload).toEqual(edit)
     expect(message.payload.id).toBeNull()
     expect(message.payload.questions[0]?.choices[0]?.id).toBeNull()
-  })
-
-  it('decodes proctoring records including media role and ticket', () => {
-    const payload = {
-      pin: '123456',
-      role: 'HOST_SUBSCRIBER',
-      mediaPort: 5001,
-      ticket: 'one-shot-ticket',
-      expiresAtEpochMillis: 1_763_000_000_000
-    }
-
-    const message = decodeMessage(JSON.stringify({ type: 'PROCTOR_MEDIA_SESSION', payload }))
-    if (message.type !== 'PROCTOR_MEDIA_SESSION') throw new Error('unexpected message type')
-
-    expect(message.payload.role).toBe('HOST_SUBSCRIBER')
-    expect(message.payload.mediaPort).toBe(5001)
   })
 
   it('accepts the null payloads Java emits for WAITING / MATCH_CANCELLED', () => {

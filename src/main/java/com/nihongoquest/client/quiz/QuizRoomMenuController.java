@@ -24,7 +24,6 @@ public class QuizRoomMenuController {
     @FXML private ComboBox<Payloads.QuizSetSummary> quizSetCombo;
     @FXML private Spinner<Integer> durationSpinner;
     @FXML private CheckBox hostPlaysCheck;
-    @FXML private CheckBox proctoringCheck;
     @FXML private TextField pinField;
     @FXML private Label statusLabel;
     @FXML private Button createButton;
@@ -53,10 +52,6 @@ public class QuizRoomMenuController {
         pinField.textProperty().addListener((ignored, oldValue, value) -> updateButtons());
         quizSetCombo.valueProperty().addListener((ignored, oldValue, value) -> updateButtons());
         pinField.setOnAction(ignored -> onJoin());
-        proctoringCheck.selectedProperty().addListener((ignored, oldValue, enabled) -> {
-            if (enabled) hostPlaysCheck.setSelected(false);
-            hostPlaysCheck.setDisable(enabled);
-        });
     }
 
     public void setSession(ClientApp app, GameClient gameClient) {
@@ -87,7 +82,7 @@ public class QuizRoomMenuController {
         setStatus("Đang tạo phòng...");
         try {
             gameClient.createQuizRoom(selected.id(), durationSpinner.getValue(),
-                    hostPlaysCheck.isSelected(), proctoringCheck.isSelected());
+                    hostPlaysCheck.isSelected());
         } catch (IllegalStateException error) {
             requestPending = false;
             updateButtons();
@@ -193,8 +188,7 @@ public class QuizRoomMenuController {
         reloadButton.setDisable(!connected || requestPending || quizSetRequestPending);
         quizSetCombo.setDisable(!connected || requestPending || !quizSetsLoaded);
         durationSpinner.setDisable(!connected || requestPending);
-        hostPlaysCheck.setDisable(!connected || requestPending || proctoringCheck.isSelected());
-        proctoringCheck.setDisable(!connected || requestPending);
+        hostPlaysCheck.setDisable(!connected || requestPending);
         pinField.setDisable(!connected || requestPending);
     }
 

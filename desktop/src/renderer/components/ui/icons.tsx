@@ -13,7 +13,6 @@ export {
   ArrowRight,
   Bell,
   BookOpen,
-  Camera,
   Check,
   ChevronDown,
   ChevronLeft,

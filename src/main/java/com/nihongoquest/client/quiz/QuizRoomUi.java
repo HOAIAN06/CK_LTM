@@ -30,39 +30,8 @@ final class QuizRoomUi {
         if (lobby.currentUserHost() && connectedPlayerCount(lobby.members()) < 2) {
             return "Cần ít nhất 2 người chơi đang kết nối để bắt đầu.";
         }
-        if (lobby.proctoringEnabled()) {
-            List<Payloads.CameraStatus> statuses = lobby.members().stream()
-                    .filter(Payloads.QuizLobbyPlayer::playing)
-                    .filter(Payloads.QuizLobbyPlayer::connected)
-                    .map(Payloads.QuizLobbyPlayer::cameraStatus)
-                    .filter(status -> status != null
-                            && status != Payloads.CameraStatus.NOT_APPLICABLE
-                            && status != Payloads.CameraStatus.NOT_REQUIRED)
-                    .toList();
-            if (statuses.stream().anyMatch(status -> status == Payloads.CameraStatus.DENIED)) {
-                return "Có người chơi từ chối camera; phòng vẫn có thể bắt đầu.";
-            }
-            if (statuses.stream().anyMatch(QuizRoomUi::cameraUnavailable)) {
-                return "Có camera không khả dụng; phòng vẫn có thể bắt đầu.";
-            }
-            if (statuses.stream().anyMatch(status -> status == Payloads.CameraStatus.INITIALIZING)) {
-                return "Camera đang khởi tạo; host vẫn có thể bắt đầu.";
-            }
-            if (!statuses.isEmpty() && statuses.stream()
-                    .allMatch(status -> status == Payloads.CameraStatus.READY)) {
-                return "Camera của người chơi đã sẵn sàng.";
-            }
-        }
         return lobby.currentUserHost() ? "Phòng đã sẵn sàng để bắt đầu."
                 : "Đang chờ host bắt đầu...";
-    }
-
-    private static boolean cameraUnavailable(Payloads.CameraStatus status) {
-        return status == Payloads.CameraStatus.NOT_FOUND
-                || status == Payloads.CameraStatus.FAILED
-                || status == Payloads.CameraStatus.LOST
-                || status == Payloads.CameraStatus.BLOCKED
-                || status == Payloads.CameraStatus.STOPPED;
     }
 
     static String errorText(String code) {
@@ -75,8 +44,6 @@ final class QuizRoomUi {
             case "QUIZ_NOT_PUBLISHED" -> "Bộ đề chưa được xuất bản.";
             case "INVALID_DURATION" -> "Thời lượng phải từ 1 đến 15 phút.";
             case "INVALID_QUIZ" -> "Bộ đề không hợp lệ hoặc chưa đủ 3 câu hỏi.";
-            case "PROCTORING_HOST_CANNOT_PLAY" ->
-                    "Khi bật giám sát, host cần ở chế độ điều khiển và không tham gia trả lời.";
             case "BUSY" -> "Bạn đang ở hàng chờ hoặc một phòng khác.";
             case "DATABASE_ERROR" -> "Không thể tải bộ đề từ database.";
             case "NOT_IN_ROOM" -> "Bạn không còn ở trong phòng này.";

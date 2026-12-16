@@ -30,8 +30,6 @@ public class MatchmakingController implements NavigationGuard {
     @FXML
     private Button cancelButton;
     @FXML
-    private Label usernameLabel;
-    @FXML
     private ProgressIndicator searchSpinner;
     @FXML
     private RadioButton threeMinutesRadio;
@@ -47,14 +45,13 @@ public class MatchmakingController implements NavigationGuard {
     public void setSession(ClientApp app, GameClient gameClient, Player player) {
         this.app = app;
         this.gameClient = gameClient;
-        usernameLabel.setText("Đang tìm cho: " + player.getUsername());
-        searchSpinner.setVisible(false);
+        setSpinnerVisible(false);
         gameClient.setMessageHandler(message ->
                 Platform.runLater(() -> handleMessage(message)));
         gameClient.setConnectionErrorHandler(error ->
                 Platform.runLater(() -> {
                     showError(error);
-                    searchSpinner.setVisible(false);
+                    setSpinnerVisible(false);
                     cancelButton.setDisable(true);
                 }));
     }
@@ -67,7 +64,7 @@ public class MatchmakingController implements NavigationGuard {
             threeMinutesRadio.setDisable(true);
             fiveMinutesRadio.setDisable(true);
             searchButton.setDisable(true);
-            searchSpinner.setVisible(true);
+            setSpinnerVisible(true);
             cancelButton.setManaged(true);
             cancelButton.setVisible(true);
             cancelButton.setText("HỦY TÌM TRẬN");
@@ -76,7 +73,7 @@ public class MatchmakingController implements NavigationGuard {
         } catch (IllegalStateException e) {
             searching = false;
             showError(e.getMessage());
-            searchSpinner.setVisible(false);
+            setSpinnerVisible(false);
             searchButton.setDisable(false);
         }
     }
@@ -103,7 +100,7 @@ public class MatchmakingController implements NavigationGuard {
             case WAITING -> showStatus("Đang tìm đối thủ...");
             case MATCH_CANCELLED -> {
                 searching = false;
-                searchSpinner.setVisible(false);
+                setSpinnerVisible(false);
                 app.showMatchmaking();
             }
             case MATCH_FOUND -> handleMatchFound(message.getPayload());
@@ -122,7 +119,7 @@ public class MatchmakingController implements NavigationGuard {
             if (match.roomId().isBlank() || match.opponent().isBlank()) {
                 throw new IllegalArgumentException("Empty match");
             }
-            searchSpinner.setVisible(false);
+            setSpinnerVisible(false);
             statusLabel.setText("Đã tìm thấy " + match.opponent());
             if (match.durationSeconds() != 180 && match.durationSeconds() != 300) {
                 throw new IllegalArgumentException("Invalid duration");
@@ -147,7 +144,7 @@ public class MatchmakingController implements NavigationGuard {
         showError(message);
         if (!"ALREADY_MATCHED".equals(reason)) {
             searching = false;
-            searchSpinner.setVisible(false);
+            setSpinnerVisible(false);
             searchButton.setDisable(false);
             threeMinutesRadio.setDisable(false);
             fiveMinutesRadio.setDisable(false);
@@ -155,6 +152,11 @@ public class MatchmakingController implements NavigationGuard {
             cancelButton.setManaged(false);
             cancelButton.setVisible(false);
         }
+    }
+
+    private void setSpinnerVisible(boolean visible) {
+        searchSpinner.setVisible(visible);
+        searchSpinner.setManaged(visible);
     }
 
     private void showStatus(String message) {
