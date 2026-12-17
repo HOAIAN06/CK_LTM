@@ -1859,3 +1859,142 @@
     -fx-background-color: rgba(255,255,255,0.14);
     -fx-border-color: rgba(255,255,255,0.45);
 }
+
+.report-history-panel {
+    -fx-background-color: -ndq-surface;
+    -fx-border-color: transparent transparent -ndq-border transparent;
+    -fx-border-width: 0 0 1px 0;
+    -fx-padding: 16px 22px 12px 22px;
+}
+.report-history-count,
+.report-subtitle,
+.report-help,
+.report-kpi-detail,
+.report-question-meta {
+    -fx-text-fill: -ndq-text-secondary;
+}
+.report-page { -fx-padding: 20px 24px; }
+.report-heading-card,
+.report-section,
+.report-kpi-card,
+.report-question-card {
+    -fx-background-color: -ndq-surface;
+    -fx-background-radius: 12px;
+    -fx-border-color: -ndq-border;
+    -fx-border-radius: 12px;
+    -fx-border-width: 1px;
+    -fx-padding: 16px;
+}
+.report-title {
+    -fx-font-size: 22px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -ndq-text;
+}
+.report-pin,
+.report-question-number {
+    -fx-background-color: -ndq-primary-soft;
+    -fx-background-radius: 8px;
+    -fx-padding: 6px 10px;
+    -fx-text-fill: -ndq-primary;
+    -fx-font-weight: bold;
+}
+.report-end-reason {
+    -fx-background-color: -ndq-sakura-soft;
+    -fx-background-radius: 8px;
+    -fx-padding: 6px 10px;
+    -fx-text-fill: -ndq-sakura-deep;
+    -fx-font-weight: bold;
+}
+.report-overview-grid { -fx-padding: 2px; }
+.report-kpi-card { -fx-spacing: 5px; }
+.report-kpi-heading,
+.report-column-heading,
+.report-section-title,
+.report-distribution-title {
+    -fx-font-weight: bold;
+    -fx-text-fill: -ndq-text-secondary;
+}
+.report-kpi-value {
+    -fx-font-size: 22px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -ndq-primary;
+}
+.report-player-header {
+    -fx-background-color: -ndq-primary-soft;
+    -fx-background-radius: 8px;
+    -fx-padding: 10px;
+}
+.report-player-row {
+    -fx-background-color: -ndq-surface;
+    -fx-background-radius: 8px;
+    -fx-border-color: -ndq-border;
+    -fx-border-radius: 8px;
+    -fx-padding: 10px;
+}
+.report-rank,
+.report-player-name { -fx-font-weight: bold; }
+.report-player-state,
+.report-correct-tag {
+    -fx-background-color: -ndq-success-soft;
+    -fx-background-radius: 7px;
+    -fx-padding: 4px 8px;
+    -fx-text-fill: -ndq-success-text;
+}
+.report-state-warning {
+    -fx-background-color: -ndq-warning-soft;
+    -fx-text-fill: -ndq-warning-text;
+}
+.report-state-neutral {
+    -fx-background-color: -ndq-neutral-soft;
+    -fx-text-fill: -ndq-text-secondary;
+}
+.report-score,
+.report-cell-value {
+    -fx-font-weight: bold;
+    -fx-text-fill: -ndq-text;
+}
+.report-progress,
+.report-progress-correct { -fx-accent: -ndq-success; }
+.report-question-prompt {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+}
+.report-question-accuracy {
+    -fx-font-size: 18px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -ndq-primary;
+}
+.report-choice-row {
+    -fx-alignment: center-left;
+    -fx-spacing: 10px;
+}
+.report-choice-text { -fx-text-fill: -ndq-text; }
+.report-choice-count { -fx-text-fill: -ndq-text-secondary; }
+.report-choice-correct .progress-bar { -fx-accent: -ndq-success; }
+.report-choice-incorrect .progress-bar { -fx-accent: -ndq-sakura; }
+.report-database-notice,
+.report-empty-state {
+    -fx-background-color: -ndq-warning-soft;
+    -fx-background-radius: 8px;
+    -fx-padding: 10px 12px;
+    -fx-text-fill: -ndq-warning-text;
+}
+.report-history-panel .list-view {
+    -fx-border-color: -ndq-border;
+    -fx-border-radius: 8px;
+}
+.report-history-panel .list-cell:filled:selected,
+.report-history-panel .list-cell:filled:hover {
+    -fx-background-color: -ndq-primary-soft;
+    -fx-text-fill: -ndq-primary-dark;
+}
+.quiz-result-card {
+    -fx-background-color: -ndq-surface;
+    -fx-background-radius: 16px;
+    -fx-border-color: -ndq-border;
+    -fx-border-radius: 16px;
+    -fx-padding: 24px;
+}
+.result-win { -fx-text-fill: -ndq-success-text; }
+.result-draw { -fx-text-fill: -ndq-primary; }
+.result-lose { -fx-text-fill: -ndq-error-text; }

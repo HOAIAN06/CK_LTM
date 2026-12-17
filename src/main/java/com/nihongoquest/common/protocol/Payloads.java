@@ -309,6 +309,59 @@ public final class Payloads {
                                        int score, int correctAnswers, boolean connected) { }
     public record QuizLeaderboardData(String pin, boolean finished,
                                       List<QuizLeaderboardEntry> entries) { }
+    public record QuizForfeitData(String pin, long userId) { }
+    public record QuizRoomResultData(String pin, String endReason,
+                                     List<QuizLeaderboardEntry> entries,
+                                     List<Long> forfeitedUserIds) {
+        public QuizRoomResultData {
+            entries = entries == null ? List.of() : List.copyOf(entries);
+            forfeitedUserIds = forfeitedUserIds == null
+                    ? List.of() : List.copyOf(forfeitedUserIds);
+        }
+    }
+    public record QuizRoomHostReport(String reportId, String pin, String title,
+                                     long startedAtEpochMillis, long finishedAtEpochMillis,
+                                     int configuredDurationSeconds, int elapsedSeconds,
+                                     String endReason, List<QuizRoomPlayerStats> players,
+                                     List<QuizRoomQuestionStats> questions) {
+        public QuizRoomHostReport {
+            players = players == null ? List.of() : List.copyOf(players);
+            questions = questions == null ? List.of() : List.copyOf(questions);
+        }
+    }
+    public record QuizRoomPlayerStats(long userId, String username, int rank, int score,
+                                      int questionsPresented, int answersSubmitted,
+                                      int correctAnswers, int timedOut,
+                                      double accuracyPercent, long averageResponseMillis,
+                                      boolean forfeited, boolean connected) { }
+    public record QuizRoomQuestionStats(long questionId, int position, String content,
+                                        int presentations, int answersSubmitted,
+                                        int correctAnswers, int incorrectAnswers,
+                                        int timedOut, double accuracyPercent,
+                                        long averageResponseMillis,
+                                        List<QuizRoomChoiceStats> choices) {
+        public QuizRoomQuestionStats {
+            choices = choices == null ? List.of() : List.copyOf(choices);
+        }
+    }
+    public record QuizRoomChoiceStats(long choiceId, int position, String content,
+                                      boolean correct, int selectedCount) { }
+    public record QuizRoomReportSummary(String reportId, String pin, String title,
+                                        long finishedAtEpochMillis, int elapsedSeconds,
+                                        int playerCount, String endReason) { }
+    public record QuizRoomReportListRequest(long offset) {
+        public QuizRoomReportListRequest {
+            if (offset < 0) throw new IllegalArgumentException("Report history offset cannot be negative");
+        }
+    }
+    public record QuizRoomReportListData(List<QuizRoomReportSummary> reports,
+                                         long nextOffset, boolean hasMore) {
+        public QuizRoomReportListData {
+            reports = reports == null ? List.of() : List.copyOf(reports);
+            if (nextOffset < 0) throw new IllegalArgumentException("Next report offset cannot be negative");
+        }
+    }
+    public record QuizRoomReportRequest(String reportId) { }
     public record QuizRejoinData(QuizLobbyData lobby, boolean running,
                                  boolean playing, boolean proctoringEnabled,
                                  int remainingSeconds) { }

@@ -22,6 +22,7 @@ public class GameRoom {
     private static final Logger LOGGER = Logger.getLogger(GameRoom.class.getName());
 
     static final int QUESTION_SECONDS = 30;
+    static final int INCORRECT_ANSWER_FEEDBACK_SECONDS = 2;
     static final int MIN_QUESTION_POOL = 3;
     static final int MAX_QUESTION_POOL = 10;
     public static final int THREE_MINUTES = 180;
@@ -44,6 +45,7 @@ public class GameRoom {
     private final boolean[] awaitingAnswer = new boolean[2];
     private final long[] questionDeadlines = new long[2];
     private final ScheduledFuture<?>[] questionTimeouts = new ScheduledFuture<?>[2];
+    private final ScheduledFuture<?>[] answerAdvanceTasks = new ScheduledFuture<?>[2];
 
     private long matchDeadlineNanos;
     private boolean started;
@@ -119,8 +121,8 @@ public class GameRoom {
         if (choiceIndex < 0) return;
 
         cancelQuestionTimeout(index);
-        resolveAnswer(index, question.getChoices().get(choiceIndex));
-        advancePlayer(index);
+        boolean correct = resolveAnswer(index, question.getChoices().get(choiceIndex));
+        advanceAfterAnswer(index, correct);
     }
 
     private void sendQuestion(int playerIndex) {
@@ -162,7 +164,7 @@ public class GameRoom {
         advancePlayer(playerIndex);
     }
 
-    private void resolveAnswer(int playerIndex, Choice chosenChoice) {
+    private boolean resolveAnswer(int playerIndex, Choice chosenChoice) {
         Question question = currentQuestion(playerIndex);
         awaitingAnswer[playerIndex] = false;
         answeredCount[playerIndex]++;
@@ -177,6 +179,22 @@ public class GameRoom {
                 Payloads.answerResult(roomId, attempts[playerIndex], question.getId(), correct,
                         chosenChoice == null ? null : chosenChoice.id(), correctChoiceId, awarded)));
         sendScores();
+        return correct;
+    }
+
+    private void advanceAfterAnswer(int playerIndex, boolean correct) {
+        if (correct) {
+            advancePlayer(playerIndex);
+            return;
+        }
+        answerAdvanceTasks[playerIndex] = scheduler.schedule(
+                () -> advanceAfterFeedback(playerIndex),
+                INCORRECT_ANSWER_FEEDBACK_SECONDS, TimeUnit.SECONDS);
+    }
+
+    private synchronized void advanceAfterFeedback(int playerIndex) {
+        answerAdvanceTasks[playerIndex] = null;
+        if (!finished) advancePlayer(playerIndex);
     }
 
     private void advancePlayer(int playerIndex) {
@@ -190,9 +208,9 @@ public class GameRoom {
         finished = true;
         cancelAllTimers();
         clearRoom();
-        boolean saved = saveResult(EndReason.DISCONNECT, userIds[disconnectedIndex]);
+        saveResult(EndReason.DISCONNECT, userIds[disconnectedIndex]);
         int opponent = 1 - disconnectedIndex;
-        if (saved && players[opponent].isConnected()) {
+        if (players[opponent].isConnected()) {
             sendGameOver(opponent, "WIN");
         }
     }
@@ -202,11 +220,20 @@ public class GameRoom {
         if (finished) return;
         finished = true;
         cancelAllTimers();
-        boolean saved = saveResult(EndReason.NORMAL, null);
-        if (saved) {
-            sendGameOver(0, resultText(0));
-            sendGameOver(1, resultText(1));
-        }
+        saveResult(EndReason.NORMAL, null);
+        sendGameOver(0, resultText(0));
+        sendGameOver(1, resultText(1));
+        clearRoom();
+    }
+
+    public synchronized void forfeit(ClientHandler forfeitingPlayer) {
+        int forfeitingIndex = indexOf(forfeitingPlayer);
+        if (finished || forfeitingIndex < 0 || !forfeitingPlayer.isConnected()) return;
+        finished = true;
+        cancelAllTimers();
+        saveResult(EndReason.FORFEIT, userIds[forfeitingIndex]);
+        sendGameOver(0, forfeitingIndex == 0 ? "LOSE" : "WIN");
+        sendGameOver(1, forfeitingIndex == 1 ? "LOSE" : "WIN");
         clearRoom();
     }
 
@@ -253,11 +280,18 @@ public class GameRoom {
         if (matchTimeout != null) matchTimeout.cancel(false);
         cancelQuestionTimeout(0);
         cancelQuestionTimeout(1);
+        cancelAnswerAdvance(0);
+        cancelAnswerAdvance(1);
     }
 
     private void cancelQuestionTimeout(int index) {
         if (questionTimeouts[index] != null) questionTimeouts[index].cancel(false);
         questionTimeouts[index] = null;
+    }
+
+    private void cancelAnswerAdvance(int index) {
+        if (answerAdvanceTasks[index] != null) answerAdvanceTasks[index].cancel(false);
+        answerAdvanceTasks[index] = null;
     }
 
     private int indexOf(ClientHandler player) {

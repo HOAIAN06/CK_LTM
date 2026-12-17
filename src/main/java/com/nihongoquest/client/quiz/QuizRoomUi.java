@@ -8,7 +8,7 @@ final class QuizRoomUi {
     private QuizRoomUi() { }
 
     static boolean canHostStart(Payloads.QuizLobbyData lobby, boolean requestPending) {
-        return lobby != null && lobby.currentUserHost() && !requestPending
+        return lobby != null && lobby.currentUserHost() && !lobby.started() && !requestPending
                 && connectedPlayerCount(lobby.members()) >= 2;
     }
 
@@ -22,6 +22,11 @@ final class QuizRoomUi {
 
     static String lobbyStatus(Payloads.QuizLobbyData lobby, boolean requestPending) {
         if (requestPending) return "Đang bắt đầu phòng...";
+        boolean hostConnected = lobby.members() != null && lobby.members().stream()
+                .anyMatch(member -> member.host() && member.connected());
+        if (!hostConnected) {
+            return "Host đã mất kết nối. Phòng sẽ tự hủy nếu host không kết nối lại trong 2 phút.";
+        }
         if (lobby.currentUserHost() && connectedPlayerCount(lobby.members()) < 2) {
             return "Cần ít nhất 2 người chơi đang kết nối để bắt đầu.";
         }
@@ -64,15 +69,32 @@ final class QuizRoomUi {
         return switch (code) {
             case "ROOM_NOT_FOUND", "INVALID_PIN" -> "Không tìm thấy phòng với PIN này.";
             case "ROOM_STARTED" -> "Phòng đã bắt đầu, không thể tham gia mới.";
-            case "ROOM_FULL" -> "Phòng đã đủ số người chơi cho chế độ hiện tại (tối đa 6 khi giám sát HD).";
+            case "ROOM_FULL" -> "Phòng đã đủ số người chơi cho chế độ hiện tại.";
             case "NOT_ENOUGH_PLAYERS" -> "Cần ít nhất 2 người chơi để bắt đầu.";
             case "NOT_HOST" -> "Chỉ host mới được thực hiện thao tác này.";
             case "QUIZ_NOT_PUBLISHED" -> "Bộ đề chưa được xuất bản.";
             case "INVALID_DURATION" -> "Thời lượng phải từ 1 đến 15 phút.";
+            case "INVALID_QUIZ" -> "Bộ đề không hợp lệ hoặc chưa đủ 3 câu hỏi.";
+            case "PROCTORING_HOST_CANNOT_PLAY" ->
+                    "Khi bật giám sát, host cần ở chế độ điều khiển và không tham gia trả lời.";
             case "BUSY" -> "Bạn đang ở hàng chờ hoặc một phòng khác.";
             case "DATABASE_ERROR" -> "Không thể tải bộ đề từ database.";
             case "NOT_IN_ROOM" -> "Bạn không còn ở trong phòng này.";
+            case "ROOM_NOT_RUNNING" -> "Phòng Quiz không còn trong trạng thái thi đấu.";
+            case "NOT_AUTHENTICATED" -> "Phiên đăng nhập không hợp lệ. Hãy đăng nhập lại.";
+            case "BAD_REQUEST" -> "Thông tin gửi lên không hợp lệ. Hãy kiểm tra lại.";
             default -> "Không thể thực hiện thao tác phòng Quiz.";
         };
+    }
+
+    static String resultText(List<Payloads.QuizLeaderboardEntry> entries,
+                             List<Long> forfeitedUserIds, long userId) {
+        if (forfeitedUserIds.contains(userId)) return "THUA CUỘC";
+        Payloads.QuizLeaderboardEntry mine = entries.stream()
+                .filter(entry -> entry.userId() == userId).findFirst().orElse(null);
+        if (mine == null || entries.isEmpty()) return "PHÒNG ĐÃ KẾT THÚC";
+        if (mine.rank() != 1) return "THUA CUỘC";
+        long winners = entries.stream().filter(entry -> entry.rank() == 1).count();
+        return winners > 1 ? "HÒA!" : "CHIẾN THẮNG!";
     }
 }

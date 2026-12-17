@@ -35,6 +35,8 @@
                 </HBox>
                 <Label fx:id="questionLabel" text="Đang chuẩn bị câu hỏi"
                        styleClass="battle-question" wrapText="true" maxWidth="760"/>
+                <Label fx:id="answerFeedbackLabel" text=""
+                       styleClass="status-label answer-feedback" wrapText="true" maxWidth="760"/>
             </VBox>
 
             <GridPane hgap="14" vgap="14" styleClass="answer-grid" maxWidth="800">
@@ -51,6 +53,8 @@
                 <Button fx:id="answerDButton" text="Answer D" onAction="#onAnswerSelected"
                         maxWidth="Infinity" styleClass="answer-button" GridPane.columnIndex="1" GridPane.rowIndex="1"/>
             </GridPane>
+            <Button fx:id="forfeitButton" text="Đầu hàng" onAction="#onForfeit"
+                    styleClass="danger-outline-button"/>
         </VBox>
     </center>
 </BorderPane>

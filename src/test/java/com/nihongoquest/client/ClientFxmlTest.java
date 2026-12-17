@@ -2,7 +2,11 @@ package com.nihongoquest.client;
 
 import com.nihongoquest.client.layout.AuthenticatedRoute;
 import com.nihongoquest.client.layout.AuthenticatedShellController;
+import com.nihongoquest.client.network.GameClient;
+import com.nihongoquest.client.quiz.QuizRoomReportController;
 import com.nihongoquest.server.dashboard.DashboardController;
+import com.nihongoquest.common.protocol.Message;
+import com.nihongoquest.common.protocol.MessageType;
 import com.nihongoquest.common.protocol.Payloads;
 import com.nihongoquest.ui.FontLoader;
 import javafx.application.Platform;
@@ -12,6 +16,9 @@ import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.ListView;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.TilePane;
@@ -29,6 +36,9 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ClientFxmlTest {
@@ -59,6 +69,7 @@ class ClientFxmlTest {
             "/client/quiz/quiz-set-list.fxml",
             "/client/quiz/quiz-set-editor.fxml",
             "/client/quiz/quiz-room-menu.fxml",
+            "/client/quiz/quiz-room-report.fxml",
             "/client/quiz/quiz-lobby.fxml",
             "/client/quiz/quiz-battle.fxml",
             "/client/quiz/proctor-dashboard.fxml",
@@ -74,6 +85,157 @@ class ClientFxmlTest {
     void loadsServerDashboard() throws Exception {
         loadScreen("/server/dashboard/server-dashboard.fxml",
                 "/server/dashboard/server-dashboard.css");
+    }
+
+    @Test
+    void quizScreensExposeHostHistoryAndEndOfRoomControls() throws Exception {
+        FutureTask<boolean[]> check = new FutureTask<>(() -> {
+            FXMLLoader menuLoader = new FXMLLoader(ClientFxmlTest.class.getResource(
+                    "/client/quiz/quiz-room-menu.fxml"));
+            menuLoader.load();
+            FXMLLoader battleLoader = new FXMLLoader(ClientFxmlTest.class.getResource(
+                    "/client/quiz/quiz-battle.fxml"));
+            battleLoader.load();
+            return new boolean[] {
+                    menuLoader.getNamespace().get("reloadButton") != null,
+                    battleLoader.getNamespace().get("gameArea") != null,
+                    battleLoader.getNamespace().get("forfeitButton") != null,
+                    battleLoader.getNamespace().get("resultArea") != null,
+                    battleLoader.getNamespace().get("resultLeaderboardList") != null
+            };
+        });
+        Platform.runLater(check);
+        boolean[] controls = check.get(10, TimeUnit.SECONDS);
+        for (boolean present : controls) assertTrue(present);
+    }
+
+    @Test
+    void quizRoomReportExplainsMetricsAndRendersStructuredResults() throws Exception {
+        FutureTask<boolean[]> check = new FutureTask<>(() -> {
+            FXMLLoader loader = new FXMLLoader(ClientFxmlTest.class.getResource(
+                    "/client/quiz/quiz-room-report.fxml"));
+            Parent root = loader.load();
+            Scene scene = new Scene(root, 760, 600);
+            scene.getStylesheets().add(ClientFxmlTest.class.getResource(
+                    "/client/shared/style.css").toExternalForm());
+            root.applyCss();
+            root.layout();
+
+            Payloads.QuizRoomHostReport report = new Payloads.QuizRoomHostReport(
+                    "report-id", "123456", "Demo N5", 1_000, 29_000,
+                    180, 28, "FORFEIT",
+                    List.of(new Payloads.QuizRoomPlayerStats(7, "player1", 1, 1400,
+                            12, 10, 9, 1, 90, 600, false, true)),
+                    List.of(new Payloads.QuizRoomQuestionStats(15, 1, "たべる có nghĩa là gì?",
+                            2, 2, 1, 1, 0, 50, 1000,
+                            List.of(new Payloads.QuizRoomChoiceStats(1, 1, "Ăn", true, 1),
+                                    new Payloads.QuizRoomChoiceStats(2, 2, "Uống", false, 1)))));
+            QuizRoomReportController controller = loader.getController();
+            controller.setSession(new com.nihongoquest.client.network.GameClient(), report);
+            root.applyCss();
+            root.layout();
+
+            GridPane overview = (GridPane) root.lookup("#overviewGrid");
+            GridPane playerHeader = (GridPane) root.lookup("#playerHeader");
+            VBox playerSection = (VBox) root.lookup("#playerSection");
+            VBox questionSection = (VBox) root.lookup("#questionSection");
+            VBox playerRows = (VBox) root.lookup("#playerRows");
+            VBox questionCards = (VBox) root.lookup("#questionCards");
+            Label endReason = (Label) root.lookup("#endReasonLabel");
+            Label summary = (Label) root.lookup("#summaryLabel");
+            boolean[] structure = {
+                    overview.getChildren().size() == 4,
+                    playerHeader.getChildren().size() == 6,
+                    playerSection.isVisible(),
+                    questionSection.isVisible(),
+                    playerRows.getChildren().size() == 1,
+                    questionCards.getChildren().size() == 1
+            };
+            boolean clearLabels = "KẾT THÚC DO ĐẦU HÀNG".equals(endReason.getText())
+                    && summary.getText().contains("28 giây / giới hạn 3 phút");
+            boolean choiceBars = questionCards.getChildren().getFirst()
+                    .lookupAll(".progress-bar").size() == 2;
+            return new boolean[] {structure[0], structure[1], structure[2], structure[3],
+                    structure[4], structure[5], clearLabels, choiceBars};
+        });
+        Platform.runLater(check);
+        boolean[] result = check.get(10, TimeUnit.SECONDS);
+        assertTrue(result[0], "expected 4 overview cards");
+        assertTrue(result[1], "expected 6 player table headings");
+        assertTrue(result[2], "expected player section to be visible");
+        assertTrue(result[3], "expected question section to be visible");
+        assertTrue(result[4], "expected one player result row");
+        assertTrue(result[5], "expected one question card");
+        assertTrue(result[6], "expected translated end reason and readable duration");
+        assertTrue(result[7], "expected a response bar for each answer choice");
+    }
+
+    @Test
+    void quizRoomReportHistoryShowsMatchesWithoutOpeningOneUntilSelected() throws Exception {
+        FutureTask<ReportFixture> load = new FutureTask<>(() -> {
+            FXMLLoader loader = new FXMLLoader(ClientFxmlTest.class.getResource(
+                    "/client/quiz/quiz-room-report.fxml"));
+            Parent root = loader.load();
+            new Scene(root, 760, 600);
+            BorderPane reportLayout = (BorderPane) root;
+            assertNotNull(reportLayout.getTop(),
+                    "the host match-history panel must remain in the report screen");
+            root.applyCss();
+            root.layout();
+            StubGameClient client = new StubGameClient();
+            QuizRoomReportController controller = loader.getController();
+            controller.setSession(client, null);
+            return new ReportFixture(root, client);
+        });
+        Platform.runLater(load);
+        ReportFixture fixture = load.get(10, TimeUnit.SECONDS);
+        assertEquals(List.of(0L), fixture.client().historyOffsets);
+
+        List<Payloads.QuizRoomReportSummary> summaries = List.of(
+                new Payloads.QuizRoomReportSummary(
+                        "report-new", "123456", "Trận mới", 2_000, 30, 2, "TIME_LIMIT"),
+                new Payloads.QuizRoomReportSummary(
+                        "report-old", "654321", "Trận cũ", 1_000, 45, 3, "FORFEIT"));
+        fixture.client().redispatch(new Message(MessageType.QUIZ_REPORT_LIST_RESULT,
+                Payloads.toJson(new Payloads.QuizRoomReportListData(summaries, 2, true))));
+        awaitJavaFx();
+
+        ListView<?> history = (ListView<?>) fixture.root().lookup("#historyList");
+        Button loadMore = (Button) fixture.root().lookup("#loadMoreButton");
+        GridPane overview = (GridPane) fixture.root().lookup("#overviewGrid");
+        assertEquals(2, history.getItems().size());
+        assertTrue(history.isVisible());
+        assertTrue(history.getHeight() >= 100,
+                "the history list must have visible height after layout");
+        assertNull(history.getSelectionModel().getSelectedItem(),
+                "loading history must not select the newest match");
+        assertTrue(loadMore.isVisible(), "more than one history page should be available");
+        assertFalse(overview.isVisible(), "no report details should be shown before selection");
+        assertTrue(fixture.client().reportIds.isEmpty(),
+                "history loading must not request report details");
+
+        Platform.runLater(() -> history.getSelectionModel().select(1));
+        awaitJavaFx();
+        assertEquals(List.of("report-old"), fixture.client().reportIds);
+
+        fixture.client().redispatch(new Message(MessageType.QUIZ_REPORT_GET_RESULT,
+                Payloads.toJson(emptyReport("report-old", "654321", "Trận cũ"))));
+        awaitJavaFx();
+        assertTrue(overview.isVisible());
+        assertEquals("Trận cũ", ((Label) fixture.root().lookup("#titleLabel")).getText());
+
+        Platform.runLater(loadMore::fire);
+        awaitJavaFx();
+        assertEquals(List.of(0L, 2L), fixture.client().historyOffsets);
+        fixture.client().redispatch(new Message(MessageType.QUIZ_REPORT_LIST_RESULT,
+                Payloads.toJson(new Payloads.QuizRoomReportListData(
+                        List.of(new Payloads.QuizRoomReportSummary(
+                                "report-older", "111111", "Trận cũ hơn",
+                                500, 60, 2, "TIME_LIMIT")),
+                        3, false))));
+        awaitJavaFx();
+        assertEquals(3, history.getItems().size());
+        assertFalse(loadMore.isVisible(), "load more should hide after the final page");
     }
 
     @Test
@@ -261,5 +423,28 @@ class ClientFxmlTest {
         Platform.runLater(load);
 
         assertNotNull(load.get(10, TimeUnit.SECONDS));
+    }
+
+    private static void awaitJavaFx() throws Exception {
+        FutureTask<Void> barrier = new FutureTask<>(() -> null);
+        Platform.runLater(barrier);
+        barrier.get(10, TimeUnit.SECONDS);
+    }
+
+    private static Payloads.QuizRoomHostReport emptyReport(String id, String pin, String title) {
+        return new Payloads.QuizRoomHostReport(
+                id, pin, title, 1_000, 2_000, 180, 1, "TIME_LIMIT",
+                List.of(), List.of());
+    }
+
+    private record ReportFixture(Parent root, StubGameClient client) { }
+
+    private static final class StubGameClient extends GameClient {
+        private final List<Long> historyOffsets = new ArrayList<>();
+        private final List<String> reportIds = new ArrayList<>();
+
+        @Override public boolean isConnected() { return true; }
+        @Override public void listQuizRoomReports(long offset) { historyOffsets.add(offset); }
+        @Override public void getQuizRoomReport(String reportId) { reportIds.add(reportId); }
     }
 }

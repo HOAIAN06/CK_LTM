@@ -105,6 +105,30 @@ class PayloadsTest {
                 new Payloads.QuizLeaderboardEntry(1, 2, "dinh", 900, 1, false)));
         assertEquals(board, Payloads.fromJson(
                 Payloads.toJson(board), Payloads.QuizLeaderboardData.class));
+
+        Payloads.QuizRoomResultData result = new Payloads.QuizRoomResultData(
+                "123456", "FORFEIT", board.entries(), List.of(2L));
+        assertEquals(result, Payloads.fromJson(
+                Payloads.toJson(result), Payloads.QuizRoomResultData.class));
+    }
+
+    @Test
+    void quizRoomReportHistoryPagesRoundTripAndRejectNegativeOffsets() {
+        Payloads.QuizRoomReportListRequest request =
+                new Payloads.QuizRoomReportListRequest(50);
+        Payloads.QuizRoomReportListData page = new Payloads.QuizRoomReportListData(
+                List.of(new Payloads.QuizRoomReportSummary(
+                        "report-1", "123456", "Demo", 1_000, 30, 2, "TIME_LIMIT")),
+                51, true);
+
+        assertEquals(request, Payloads.fromJson(
+                Payloads.toJson(request), Payloads.QuizRoomReportListRequest.class));
+        assertEquals(page, Payloads.fromJson(
+                Payloads.toJson(page), Payloads.QuizRoomReportListData.class));
+        assertThrows(IllegalArgumentException.class,
+                () -> new Payloads.QuizRoomReportListRequest(-1));
+        assertThrows(IllegalArgumentException.class,
+                () -> new Payloads.QuizRoomReportListData(List.of(), -1, false));
     }
 
     @Test

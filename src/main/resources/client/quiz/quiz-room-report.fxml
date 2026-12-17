@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<BorderPane styleClass="root,app-shell"
+            xmlns="http://javafx.com/javafx/21"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.nihongoquest.client.quiz.QuizRoomReportController">
+    <top>
+        <VBox spacing="8" styleClass="report-history-panel">
+            <HBox alignment="CENTER_LEFT" spacing="12" styleClass="report-toolbar">
+                <Label text="LỊCH SỬ CÁC TRẬN ĐÃ HOST" styleClass="field-caption"/>
+                <Label fx:id="historyCountLabel" text="Đang tải..."
+                       HBox.hgrow="ALWAYS" styleClass="report-history-count"/>
+                <Button text="Tải lại" onAction="#onRefresh"
+                        styleClass="secondary-button"/>
+            </HBox>
+            <ListView fx:id="historyList" prefHeight="160" minHeight="100" maxHeight="200"
+                      accessibleText="Danh sách các trận Quiz Room đã tổ chức"/>
+            <HBox alignment="CENTER" styleClass="report-history-actions">
+                <Button fx:id="loadMoreButton" text="Tải thêm trận"
+                        onAction="#onLoadMore" styleClass="secondary-button"
+                        visible="false" managed="false"/>
+            </HBox>
+        </VBox>
+    </top>
+    <center>
+        <ScrollPane fitToWidth="true" styleClass="report-scroll">
+            <content>
+                <VBox spacing="16" styleClass="report-page">
+                    <Label fx:id="databaseNotice" visible="false" managed="false"
+                           wrapText="true" styleClass="report-database-notice"/>
+                    <VBox spacing="7" styleClass="report-heading-card">
+                        <HBox alignment="CENTER_LEFT" spacing="12">
+                            <Label fx:id="titleLabel" text="Chọn một báo cáo để xem"
+                                   wrapText="true" HBox.hgrow="ALWAYS"
+                                   styleClass="report-title"/>
+                            <Label fx:id="pinLabel" styleClass="report-pin"/>
+                            <Region HBox.hgrow="ALWAYS"/>
+                            <Label fx:id="endReasonLabel" styleClass="report-end-reason"/>
+                        </HBox>
+                        <Label fx:id="summaryLabel" wrapText="true"
+                               styleClass="report-subtitle"/>
+                    </VBox>
+                    <Label fx:id="emptyStateLabel" visible="false" managed="false"
+                           wrapText="true" styleClass="report-empty-state"/>
+                    <GridPane fx:id="overviewGrid" hgap="12" vgap="12"
+                              styleClass="report-overview-grid"/>
+                    <VBox fx:id="playerSection" spacing="10" styleClass="report-section">
+                        <VBox spacing="3">
+                            <Label text="KẾT QUẢ NGƯỜI CHƠI" styleClass="report-section-title"/>
+                            <Label text="Độ chính xác = số câu đúng / số câu đã trả lời. Câu chưa trả lời được tách riêng."
+                                   wrapText="true" styleClass="report-help"/>
+                        </VBox>
+                        <GridPane fx:id="playerHeader" styleClass="report-player-header"/>
+                        <VBox fx:id="playerRows" spacing="6"/>
+                    </VBox>
+                    <VBox fx:id="questionSection" spacing="10" styleClass="report-section">
+                        <VBox spacing="3">
+                            <Label text="PHÂN TÍCH TỪNG CÂU" styleClass="report-section-title"/>
+                            <Label text="Tỷ lệ lựa chọn tính trên các câu trả lời đã gửi; timeout và bỏ dở không nằm trong mẫu số."
+                                   wrapText="true" styleClass="report-help"/>
+                        </VBox>
+                        <VBox fx:id="questionCards" spacing="10"/>
+                    </VBox>
+                </VBox>
+            </content>
+        </ScrollPane>
+    </center>
+    <bottom>
+        <HBox alignment="CENTER_LEFT" styleClass="editor-footer">
+            <Label fx:id="statusLabel" text=""/>
+        </HBox>
+    </bottom>
+</BorderPane>

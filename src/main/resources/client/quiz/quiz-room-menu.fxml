@@ -39,7 +39,12 @@
                         <Separator styleClass="quiz-card-separator"/>
 
                         <Label text="Bộ đề đã xuất bản" styleClass="field-caption"/>
-                        <ComboBox fx:id="quizSetCombo" maxWidth="Infinity"/>
+                        <HBox alignment="CENTER_LEFT" spacing="8">
+                            <ComboBox fx:id="quizSetCombo" maxWidth="Infinity"
+                                      HBox.hgrow="ALWAYS"/>
+                            <Button fx:id="reloadButton" text="Tải lại"
+                                    onAction="#onReload" styleClass="secondary-button"/>
+                        </HBox>
 
                         <Label text="Thời lượng chung" styleClass="field-caption"/>
                         <HBox alignment="CENTER_LEFT" spacing="8">
@@ -88,6 +93,10 @@
                         <Button fx:id="joinButton" text="THAM GIA PHÒNG"
                                 onAction="#onJoin" maxWidth="Infinity"
                                 styleClass="primary-button,large-button"/>
+                        <Separator styleClass="quiz-card-separator"/>
+                        <Label text="Dành cho host" styleClass="field-caption"/>
+                        <Button text="XEM THỐNG KÊ VÀ LỊCH SỬ" onAction="#onReports"
+                                maxWidth="Infinity" styleClass="secondary-button"/>
                     </VBox>
                 </HBox>
 

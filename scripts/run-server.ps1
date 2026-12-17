@@ -14,10 +14,16 @@ function Find-Jdk21 {
     foreach ($candidate in $candidates | Select-Object -Unique) {
         $java = Join-Path $candidate 'bin\java.exe'
         if (!(Test-Path $java)) { continue }
-        $version = (& $java -version 2>&1 | Select-Object -First 1) -join ''
+        $previousPreference = $ErrorActionPreference
+        try {
+            $ErrorActionPreference = 'Continue'
+            $version = (& $java -version 2>&1 | Select-Object -First 1) -join ''
+        } finally {
+            $ErrorActionPreference = $previousPreference
+        }
         if ($version -match 'version "21[\.]') { return $candidate }
     }
-    throw 'Không tìm thấy JDK 21. Hãy cài JDK 21 hoặc đặt JAVA_HOME tới JDK 21.'
+    throw 'JDK 21 not found. Install JDK 21 or set JAVA_HOME to a JDK 21 folder.'
 }
 
 $jdk = Find-Jdk21

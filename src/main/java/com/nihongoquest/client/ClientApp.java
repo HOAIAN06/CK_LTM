@@ -15,6 +15,7 @@ import com.nihongoquest.client.quiz.QuizBattleController;
 import com.nihongoquest.client.quiz.ProctorDashboardController;
 import com.nihongoquest.client.quiz.QuizLobbyController;
 import com.nihongoquest.client.quiz.QuizRoomMenuController;
+import com.nihongoquest.client.quiz.QuizRoomReportController;
 import com.nihongoquest.client.quiz.QuizSetEditorController;
 import com.nihongoquest.client.quiz.QuizSetListController;
 import com.nihongoquest.client.ui.UiMotion;
@@ -257,6 +258,25 @@ public class ClientApp extends Application {
                     AuthenticatedRoute.QUIZ_ROOM, true, true);
         } catch (IOException e) {
             throw screenError("Phòng Quiz", e);
+        }
+    }
+
+    public void showQuizRoomReports() {
+        showQuizRoomReport(null);
+    }
+
+    public void showQuizRoomReport(Payloads.QuizRoomHostReport report) {
+        requirePlayer();
+        try {
+            FXMLLoader loader = loader("/client/quiz/quiz-room-report.fxml");
+            Parent root = loader.load();
+            QuizRoomReportController controller = loader.getController();
+            controller.setSession(gameClient, report);
+            showInShell(root, controller, "Thống kê Quiz Room",
+                    "Lịch sử trận và phân tích kết quả cho host",
+                    AuthenticatedRoute.QUIZ_ROOM, true, false);
+        } catch (IOException e) {
+            throw screenError("Thống kê Quiz Room", e);
         }
     }
 

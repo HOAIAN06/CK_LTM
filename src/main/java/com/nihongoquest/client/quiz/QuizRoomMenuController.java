@@ -31,20 +31,28 @@ public class QuizRoomMenuController {
     @FXML private Button joinButton;
     @FXML private StackPane createIcon;
     @FXML private StackPane joinIcon;
+    @FXML private Button reloadButton;
 
     private ClientApp app;
     private GameClient gameClient;
+    private boolean quizSetsLoaded;
+    private boolean quizSetRequestPending;
+    private boolean requestPending;
 
     @FXML
     private void initialize() {
         createIcon.getChildren().setAll(Icons.icon(Icons.PLUS));
         joinIcon.getChildren().setAll(Icons.icon(Icons.KEY));
-        pinField.setTextFormatter(new TextFormatter<>(change ->
-                change.getControlNewText().matches("\\d{0,6}") ? change : null));
         durationSpinner.setValueFactory(
                 new SpinnerValueFactory.IntegerSpinnerValueFactory(1, 15, 3));
+        durationSpinner.setEditable(false);
         quizSetCombo.setCellFactory(ignored -> summaryCell());
         quizSetCombo.setButtonCell(summaryCell());
+        pinField.setTextFormatter(new TextFormatter<String>(change ->
+                change.getControlNewText().matches("\\d{0,6}") ? change : null));
+        pinField.textProperty().addListener((ignored, oldValue, value) -> updateButtons());
+        quizSetCombo.valueProperty().addListener((ignored, oldValue, value) -> updateButtons());
+        pinField.setOnAction(ignored -> onJoin());
         proctoringCheck.selectedProperty().addListener((ignored, oldValue, enabled) -> {
             if (enabled) hostPlaysCheck.setSelected(false);
             hostPlaysCheck.setDisable(enabled);
@@ -55,35 +63,89 @@ public class QuizRoomMenuController {
         this.app = app;
         this.gameClient = gameClient;
         gameClient.setMessageHandler(message -> Platform.runLater(() -> handleMessage(message)));
-        gameClient.setConnectionErrorHandler(error -> Platform.runLater(() -> showError(error)));
-        statusLabel.setText("Đang tải bộ đề công khai...");
-        gameClient.listQuizSets("PUBLISHED");
+        gameClient.setConnectionErrorHandler(error -> Platform.runLater(() -> {
+            requestPending = false;
+            quizSetRequestPending = false;
+            updateButtons();
+            showError("Mất kết nối tới server. Hãy kết nối lại rồi thử lại.");
+        }));
+        setStatus("Đang tải bộ đề công khai...");
+        updateButtons();
+        requestQuizSets();
     }
 
     @FXML
     private void onCreate() {
+        if (requestPending || !quizSetsLoaded || gameClient == null || !gameClient.isConnected()) return;
         Payloads.QuizSetSummary selected = quizSetCombo.getValue();
         if (selected == null) {
             showError("Hãy chọn một bộ đề đã xuất bản.");
             return;
         }
-        createButton.setDisable(true);
-        statusLabel.setText("Đang tạo phòng...");
-        gameClient.createQuizRoom(
-                selected.id(), durationSpinner.getValue(), hostPlaysCheck.isSelected(),
-                proctoringCheck.isSelected());
+        requestPending = true;
+        updateButtons();
+        setStatus("Đang tạo phòng...");
+        try {
+            gameClient.createQuizRoom(selected.id(), durationSpinner.getValue(),
+                    hostPlaysCheck.isSelected(), proctoringCheck.isSelected());
+        } catch (IllegalStateException error) {
+            requestPending = false;
+            updateButtons();
+            showError("Không thể gửi yêu cầu tạo phòng. Hãy kiểm tra kết nối.");
+        }
     }
 
     @FXML
     private void onJoin() {
+        if (requestPending || gameClient == null || !gameClient.isConnected()) return;
         String pin = pinField.getText() == null ? "" : pinField.getText().trim();
         if (!pin.matches("\\d{6}")) {
             showError("PIN phải gồm đúng 6 chữ số.");
             return;
         }
-        joinButton.setDisable(true);
-        statusLabel.setText("Đang vào phòng " + pin + "...");
-        gameClient.joinQuizRoom(pin);
+        requestPending = true;
+        updateButtons();
+        setStatus("Đang vào phòng " + pin + "...");
+        try {
+            gameClient.joinQuizRoom(pin);
+        } catch (IllegalStateException error) {
+            requestPending = false;
+            updateButtons();
+            showError("Không thể gửi yêu cầu tham gia. Hãy kiểm tra kết nối.");
+        }
+    }
+
+    @FXML
+    private void onReload() {
+        if (requestPending || quizSetRequestPending
+                || gameClient == null || !gameClient.isConnected()) return;
+        quizSetsLoaded = false;
+        setStatus("Đang tải bộ đề công khai...");
+        updateButtons();
+        requestQuizSets();
+    }
+
+    @FXML
+    private void onReports() {
+        if (gameClient == null || !gameClient.isConnected()) {
+            showError("Hãy kết nối tới server để xem báo cáo.");
+            return;
+        }
+        app.showQuizRoomReports();
+    }
+
+    private void requestQuizSets() {
+        if (quizSetRequestPending || gameClient == null || !gameClient.isConnected()) return;
+        quizSetRequestPending = true;
+        updateButtons();
+        try {
+            gameClient.listQuizSets("PUBLISHED");
+        } catch (IllegalStateException error) {
+            quizSetRequestPending = false;
+            quizSetsLoaded = false;
+            updateButtons();
+            showError("Không thể tải bộ đề. Hãy kiểm tra kết nối và thử tải lại.");
+        }
     }
 
     private void handleMessage(Message message) {
@@ -93,7 +155,10 @@ public class QuizRoomMenuController {
                         message.getPayload(), Payloads.QuizSetListData.class);
                 quizSetCombo.setItems(FXCollections.observableArrayList(data.items()));
                 if (!data.items().isEmpty()) quizSetCombo.getSelectionModel().selectFirst();
-                statusLabel.setText(data.items().isEmpty()
+                quizSetsLoaded = true;
+                quizSetRequestPending = false;
+                updateButtons();
+                setStatus(data.items().isEmpty()
                         ? "Chưa có bộ đề published để tạo phòng."
                         : "Sẵn sàng tạo hoặc vào phòng.");
             }
@@ -105,16 +170,32 @@ public class QuizRoomMenuController {
             case QUIZ_LOBBY_UPDATE -> app.showQuizLobby(Payloads.fromJson(
                     message.getPayload(), Payloads.QuizLobbyData.class));
             case QUIZ_ERROR -> {
-                createButton.setDisable(false);
-                joinButton.setDisable(false);
+                requestPending = false;
+                updateButtons();
                 showError(QuizRoomUi.errorText(message.payloadText()));
             }
             case QUIZ_SET_ERROR -> {
-                createButton.setDisable(false);
-                showError("Không thể tải danh sách bộ đề công khai.");
+                quizSetsLoaded = false;
+                quizSetRequestPending = false;
+                updateButtons();
+                showError("Không thể tải danh sách bộ đề công khai. Hãy thử tải lại.");
             }
             default -> { }
         }
+    }
+
+    private void updateButtons() {
+        boolean connected = gameClient != null && gameClient.isConnected();
+        createButton.setDisable(!connected || requestPending || !quizSetsLoaded
+                || quizSetCombo.getValue() == null);
+        joinButton.setDisable(!connected || requestPending
+                || pinField.getText() == null || pinField.getText().length() != 6);
+        reloadButton.setDisable(!connected || requestPending || quizSetRequestPending);
+        quizSetCombo.setDisable(!connected || requestPending || !quizSetsLoaded);
+        durationSpinner.setDisable(!connected || requestPending);
+        hostPlaysCheck.setDisable(!connected || requestPending || proctoringCheck.isSelected());
+        proctoringCheck.setDisable(!connected || requestPending);
+        pinField.setDisable(!connected || requestPending);
     }
 
     private ListCell<Payloads.QuizSetSummary> summaryCell() {
@@ -133,5 +214,10 @@ public class QuizRoomMenuController {
         statusLabel.setText(text);
         statusLabel.getStyleClass().removeAll("status-success", "status-error");
         statusLabel.getStyleClass().add("status-error");
+    }
+
+    private void setStatus(String text) {
+        statusLabel.setText(text);
+        statusLabel.getStyleClass().removeAll("status-success", "status-error");
     }
 }

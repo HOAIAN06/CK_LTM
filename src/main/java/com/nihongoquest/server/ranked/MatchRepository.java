@@ -162,7 +162,7 @@ public class MatchRepository {
         if (count != 1) throw new SQLException("Expected one changed row, got " + count);
     }
 
-    public enum EndReason { NORMAL, DISCONNECT }
+    public enum EndReason { NORMAL, DISCONNECT, FORFEIT }
 
     public record MatchResult(long userId, int score, int questionsAnswered, int correctAnswers) {
         public MatchResult {

@@ -20,6 +20,8 @@ import javafx.fxml.FXML;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContentDisplay;
+import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
@@ -50,7 +52,14 @@ public class QuizBattleController {
     @FXML private Button answerCButton;
     @FXML private Button answerDButton;
     @FXML private Button leaveButton;
+    @FXML private Button forfeitButton;
     @FXML private ListView<Payloads.QuizLeaderboardEntry> leaderboardList;
+    @FXML private HBox gameArea;
+    @FXML private VBox resultArea;
+    @FXML private Label resultTitleLabel;
+    @FXML private Label resultMessageLabel;
+    @FXML private Label resultScoreLabel;
+    @FXML private ListView<Payloads.QuizLeaderboardEntry> resultLeaderboardList;
     @FXML private StackPane cameraPreviewHolder;
     @FXML private VBox cameraSection;
     @FXML private Label cameraCaption;
@@ -67,6 +76,9 @@ public class QuizBattleController {
     private long roomDurationMillis;
     private long lastCountdownSecond = -1;
     private boolean finished;
+    private boolean forfeited;
+    private boolean preserveStatusForNextQuestion;
+    private PauseTransition answerStatusClear;
 
     @FXML
     private void initialize() {
@@ -74,6 +86,7 @@ public class QuizBattleController {
         decorateAnswerButtons();
         cameraCaption.setGraphic(Icons.icon(Icons.CAMERA));
         leaderboardList.setCellFactory(ignored -> new LeaderboardCell());
+        resultLeaderboardList.setCellFactory(ignored -> new LeaderboardCell());
     }
 
     private void decorateAnswerButtons() {
@@ -124,6 +137,8 @@ public class QuizBattleController {
         roomTimeLabel.setText(formatSeconds(room.durationSeconds()));
         scoreLabel.setText("0 điểm");
         leaveButton.setText(room.host() ? "Hủy phòng" : "Rời phòng");
+        forfeitButton.setVisible(room.playing());
+        forfeitButton.setManaged(room.playing());
         if (!room.playing()) {
             questionLabel.setText("Bạn đang điều khiển phòng. Theo dõi bảng xếp hạng trực tiếp.");
             setAnswersDisabled(true);
@@ -168,6 +183,26 @@ public class QuizBattleController {
         app.showHome();
     }
 
+    @FXML
+    private void onForfeit() {
+        if (finished || !room.playing()) return;
+        Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION,
+                "Bạn sẽ bị xử thua. Những người chơi còn lại tiếp tục; nếu chỉ còn một người, "
+                        + "phòng sẽ kết thúc ngay. Bạn có chắc muốn đầu hàng?",
+                ButtonType.CANCEL, ButtonType.OK);
+        confirmation.setTitle("Đầu hàng");
+        confirmation.setHeaderText("Xác nhận đầu hàng");
+        if (confirmation.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) return;
+        forfeitButton.setDisable(true);
+        try {
+            gameClient.forfeitQuizRoom();
+            statusLabel.setText("Đang gửi yêu cầu đầu hàng...");
+        } catch (IllegalStateException | IllegalArgumentException error) {
+            forfeitButton.setDisable(false);
+            showError("Không gửi được yêu cầu đầu hàng: " + error.getMessage());
+        }
+    }
+
     private void handleMessage(Message message) {
         switch (message.getType()) {
             case QUIZ_QUESTION -> showQuestion(Payloads.fromJson(
@@ -176,10 +211,27 @@ public class QuizBattleController {
                     message.getPayload(), Payloads.QuizAnswerResult.class));
             case QUIZ_LEADERBOARD -> showLeaderboard(Payloads.fromJson(
                     message.getPayload(), Payloads.QuizLeaderboardData.class));
-            case QUIZ_ROOM_FINISHED -> showFinished(Payloads.fromJson(
-                    message.getPayload(), Payloads.QuizLeaderboardData.class));
+            case QUIZ_ROOM_FORFEIT_UPDATE -> showForfeitUpdate(Payloads.fromJson(
+                    message.getPayload(), Payloads.QuizForfeitData.class));
+            case QUIZ_ROOM_RESULT -> showFinished(Payloads.fromJson(
+                    message.getPayload(), Payloads.QuizRoomResultData.class));
+            case QUIZ_ROOM_HOST_REPORT -> app.showQuizRoomReport(Payloads.fromJson(
+                    message.getPayload(), Payloads.QuizRoomHostReport.class));
+            case QUIZ_ROOM_FINISHED -> {
+                if (!finished) {
+                    Payloads.QuizLeaderboardData board = Payloads.fromJson(
+                            message.getPayload(), Payloads.QuizLeaderboardData.class);
+                    if (room.pin().equals(board.pin())) {
+                        showFinished(new Payloads.QuizRoomResultData(
+                                board.pin(), null, board.entries(), List.of()));
+                    }
+                }
+            }
             case QUIZ_ROOM_CANCEL -> { app.getProctoringCoordinator().stopRoom(); app.showHome(); }
-            case QUIZ_ERROR -> showError(QuizRoomUi.errorText(message.payloadText()));
+            case QUIZ_ERROR -> {
+                if (!finished && room.playing()) forfeitButton.setDisable(false);
+                showError(QuizRoomUi.errorText(message.payloadText()));
+            }
             default -> { }
         }
     }
@@ -197,7 +249,11 @@ public class QuizBattleController {
         }
         clearAnswerStyles();
         setAnswersDisabled(false);
-        statusLabel.setText("Chọn đáp án đúng nhanh nhất có thể.");
+        if (!preserveStatusForNextQuestion) clearAnswerStatus();
+        preserveStatusForNextQuestion = false;
+        if (statusLabel.getText().isEmpty()) {
+            statusLabel.setText("Chọn đáp án đúng nhanh nhất có thể.");
+        }
         startCountdown(question.questionDurationSeconds(), question.roomRemainingSeconds());
         UiMotion.fadeIn(questionLabel);
     }
@@ -207,6 +263,11 @@ public class QuizBattleController {
                 || result.questionId() != currentQuestion.questionId()) return;
         stopCountdown();
         setAnswersDisabled(true);
+        if (answerStatusClear != null) {
+            answerStatusClear.stop();
+            answerStatusClear = null;
+        }
+        preserveStatusForNextQuestion = false;
         int correctIndex = choiceIndex(result.correctChoiceId());
         int chosenIndex = choiceIndex(result.chosenChoiceId());
         if (correctIndex >= 0) {
@@ -217,10 +278,25 @@ public class QuizBattleController {
             answerButtons.get(chosenIndex).getStyleClass().add("answer-wrong");
             UiMotion.shake(answerButtons.get(chosenIndex));
         }
-        // Phản hồi theo trạng thái nghiệp vụ (chỉ animation): đúng pulse, sai shake.
         scoreLabel.setText(result.totalScore() + " điểm");
-        statusLabel.setText(result.chosenChoiceId() == null ? "Hết giờ"
-                : result.correct() ? "Đúng! +" + result.scoreAwarded() + " điểm" : "Chưa đúng");
+        statusLabel.getStyleClass().removeAll("status-success", "status-error");
+        if (result.chosenChoiceId() == null) {
+            statusLabel.setText("Hết giờ");
+        } else if (result.correct()) {
+            statusLabel.setText("Chính xác! +" + result.scoreAwarded() + " điểm");
+            statusLabel.getStyleClass().add("status-success");
+            preserveStatusForNextQuestion = true;
+            answerStatusClear = new PauseTransition(Duration.millis(600));
+            answerStatusClear.setOnFinished(ignored -> {
+                clearAnswerStatus();
+                answerStatusClear = null;
+            });
+            answerStatusClear.play();
+        } else {
+            statusLabel.setText("Chưa đúng — đáp án đúng được tô xanh. Câu tiếp theo sau 2 giây.");
+            statusLabel.getStyleClass().add("status-error");
+        }
+        UiMotion.fadeIn(statusLabel);
     }
 
     private void showLeaderboard(Payloads.QuizLeaderboardData board) {
@@ -229,17 +305,54 @@ public class QuizBattleController {
                 .findFirst().ifPresent(entry -> scoreLabel.setText(entry.score() + " điểm"));
     }
 
-    private void showFinished(Payloads.QuizLeaderboardData board) {
+    private void showForfeitUpdate(Payloads.QuizForfeitData update) {
+        if (!room.pin().equals(update.pin()) || update.userId() != player.id()
+                || finished || forfeited) return;
+        forfeited = true;
+        forfeitButton.setDisable(true);
+        leaveButton.setDisable(true);
+        stopCountdown();
+        setAnswersDisabled(true);
+        app.getProctoringCoordinator().stopRoom();
+        questionLabel.setText("Bạn đã đầu hàng");
+        statusLabel.setText("Đang chờ những người chơi còn lại hoàn thành.");
+    }
+
+    private void showFinished(Payloads.QuizRoomResultData board) {
+        if (finished || !room.pin().equals(board.pin())) return;
         finished = true;
         app.getProctoringCoordinator().stopRoom();
         stopCountdown();
         setAnswersDisabled(true);
-        showLeaderboard(board);
+        showLeaderboard(new Payloads.QuizLeaderboardData(board.pin(), true, board.entries()));
         roomTimeLabel.setText("0:00");
-        questionLabel.setText("Phòng Quiz đã kết thúc");
-        statusLabel.setText("Bảng xếp hạng cuối cùng");
+        gameArea.setVisible(false);
+        gameArea.setManaged(false);
+        resultArea.setVisible(true);
+        resultArea.setManaged(true);
+        resultLeaderboardList.setItems(FXCollections.observableArrayList(board.entries()));
+        resultScoreLabel.setText("Điểm của bạn: " + board.entries().stream()
+                .filter(entry -> entry.userId() == player.id())
+                .mapToInt(Payloads.QuizLeaderboardEntry::score).findFirst().orElse(0));
+        resultTitleLabel.setText(QuizRoomUi.resultText(
+                board.entries(), board.forfeitedUserIds(), player.id()));
+        resultTitleLabel.getStyleClass().removeAll("result-win",
+                "result-lose", "result-draw");
+        resultTitleLabel.getStyleClass().add(switch (resultTitleLabel.getText()) {
+            case "CHIẾN THẮNG!" -> "result-win";
+            case "HÒA!" -> "result-draw";
+            default -> "result-lose";
+        });
+        resultMessageLabel.setText(switch (board.endReason() == null ? "" : board.endReason()) {
+            case "FORFEIT" -> board.forfeitedUserIds().contains(player.id())
+                    ? "Bạn đã đầu hàng." : "Trận đấu kết thúc sau khi đối thủ đầu hàng.";
+            case "TIME_LIMIT" -> "Đã hết thời gian phòng.";
+            default -> "Phòng Quiz đã kết thúc.";
+        });
+        leaveButton.setDisable(false);
         leaveButton.setText("Về trang chủ");
-        UiMotion.rankUp(leaderboardList);
+        forfeitButton.setDisable(true);
+        UiMotion.rankUp(resultLeaderboardList);
     }
 
     private void startCountdown(int questionSeconds, int roomSeconds) {
@@ -294,6 +407,11 @@ public class QuizBattleController {
     private void clearAnswerStyles() {
         answerButtons.forEach(button ->
                 button.getStyleClass().removeAll("answer-correct", "answer-wrong"));
+    }
+
+    private void clearAnswerStatus() {
+        statusLabel.setText("");
+        statusLabel.getStyleClass().removeAll("status-success", "status-error");
     }
 
     private void setAnswersDisabled(boolean disabled) {

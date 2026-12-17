@@ -22,6 +22,59 @@ Trên Windows có thể dùng launcher chung:
 6. Player vào câu hỏi và nhận cảnh báo.
 7. Reconnect hoặc leave không làm kẹt trạng thái.
 
+## Kịch bản tạo/tham gia phòng
+
+1. Chưa tải xong bộ đề hoặc database lỗi: không cho tạo phòng, có thể tải lại; vẫn nhập PIN được
+   khi server còn kết nối.
+2. Tạo phòng với thời lượng 1 và 15 phút; xác nhận ngoài khoảng này bị từ chối ở server.
+3. PIN tham gia chỉ nhận chữ số, tối đa 6 ký tự; xác nhận PIN sai, phòng không tồn tại,
+   đã bắt đầu, đầy và tài khoản đang bận đều có thông báo dễ hiểu.
+4. Nhấn Enter hoặc nút tham gia chỉ gửi một yêu cầu; khi request đang xử lý, thao tác bị khóa.
+5. Sao chép PIN từ lobby và dùng client thứ hai tham gia; xác nhận người chơi và số lượng
+   trong lobby cập nhật cho cả host lẫn player.
+6. Ngắt kết nối host ở lobby rồi đăng nhập lại trong 2 phút: phòng còn tồn tại. Không reconnect
+   sau 2 phút: phòng bị hủy, player được thông báo và PIN có thể được cấp lại.
+7. Mất kết nối player, reconnect trước/sau start và rời phòng chủ động; xác nhận mapping người dùng
+   cùng giới hạn chỗ được giải phóng đúng.
+
+## Kịch bản đầu hàng và kết quả
+
+1. Ranked 1v1: đầu hàng một phía; xác nhận người đầu hàng thấy `LOSE`, đối thủ thấy `WIN`,
+   cả hai vào màn kết quả và database lưu `FORFEIT`.
+2. Quiz Room 1v1: đầu hàng; xác nhận kết quả hiện ngay cho cả hai người chơi.
+3. Quiz Room từ 3 người: một người đầu hàng thì bị khóa trả lời/rời phòng, các người còn lại tiếp tục;
+   đầu hàng đến khi còn một người thì toàn bộ người đang kết nối nhận kết quả cuối.
+4. Quiz Room hết giờ tự nhiên: kiểm tra kết quả `WIN`/`LOSE`/`HÒA` và bảng xếp hạng cuối trên từng client.
+5. Đầu hàng sau khi trận kết thúc không đổi kết quả; nếu lưu Ranked thất bại, client vẫn được nhận
+   kết quả server và thông báo lỗi lưu trữ.
+
+## Kịch bản feedback đáp án
+
+1. Trong Ranked và Quiz Room, trả lời đúng: xác nhận đáp án được tô xanh/pulse và câu kế tiếp được
+   server gửi ngay, không chờ 2 giây.
+2. Trả lời sai: xác nhận lựa chọn sai đỏ, đáp án đúng xanh, hiệu ứng shake; câu hiện tại còn hiển thị
+   đủ 2 giây rồi mới xuất hiện câu mới và bắt đầu timer mới.
+3. Xác nhận thời gian toàn trận/phòng vẫn tiếp tục trôi trong khoảng feedback, hết giờ vẫn kết thúc
+   theo deadline server, và câu trả lời lặp/stale không thể làm tiến câu hai lần.
+
+## Kịch bản báo cáo Quiz Room
+
+1. Tạo database mới hoặc chạy `sql/migrations/20261209_add_quiz_room_reports.sql` trên database cũ.
+2. Host chơi kết thúc phòng và xác nhận được tự chuyển tới báo cáo; kiểm tra điểm/xếp hạng,
+   số câu đã trả lời, accuracy, timeout, thời gian phản hồi và phân bố lựa chọn.
+3. Lặp lại với host giám sát; host không có câu trả lời nhưng vẫn nhận thống kê của người chơi.
+4. Đăng nhập lại bằng host, mở Phòng Quiz → “Xem thống kê và lịch sử”; xác nhận danh sách trận
+   hiện ra nhưng chưa có chi tiết nào tự mở. Chọn một trận và xác nhận đúng report được tải.
+5. Nếu host có hơn 50 report, chọn “Tải thêm trận” đến trang cuối; xác nhận không thiếu trận và
+   mỗi lần chọn chỉ tải chi tiết của report tương ứng.
+6. Đăng nhập tài khoản khác và thử tải UUID report của host trước; server phải trả `REPORT_NOT_FOUND`.
+7. Tắt database sau khi vào trận: kết quả vẫn kết thúc, host online nhận report tạm thời và cảnh báo
+   không lưu; xác nhận report đó không xuất hiện trong lịch sử sau khi tải lại.
+8. Cho host mất kết nối trước khi trận kết thúc: khi report được lưu, host reconnect và mở được từ lịch sử.
+
+Trên database đã tồn tại, chạy migration `sql/migrations/20261209_add_forfeit_end_reason.sql`
+trước khi kiểm thử Ranked đầu hàng.
+
 ## Test hiệu năng
 
 Chạy 2 client trước, ghi CPU/RAM/FPS/latency/queue depth/drop count; sau đó lặp với 6 client. Không đánh giá chỉ bằng cảm giác.

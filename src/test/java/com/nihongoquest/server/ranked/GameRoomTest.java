@@ -73,6 +73,31 @@ class GameRoomTest {
     }
 
     @Test
+    void incorrectAnswerShowsFeedbackBeforeServerSendsNextQuestion() throws Exception {
+        ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(2);
+        StubClient first = new StubClient(1);
+        StubClient second = new StubClient(2);
+        GameRoom room = new GameRoom("wrong-answer-delay", first, second, BANK,
+                GameRoom.THREE_MINUTES, new FakeMatches(), scheduler);
+        try {
+            room.start();
+            Payloads.QuestionData initial = takeQuestion(first);
+            long answeredAt = System.nanoTime();
+            room.handleAnswer(first, answer(initial, 1));
+
+            assertEquals(1, first.count(MessageType.QUESTION));
+            assertNull(first.questions.poll(1_800, TimeUnit.MILLISECONDS),
+                    "the next question must not interrupt the two-second feedback");
+            Payloads.QuestionData next = takeQuestion(first);
+            assertTrue(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - answeredAt) >= 1_800);
+            assertEquals(initial.attempt() + 1, next.attempt());
+        } finally {
+            room.endGame();
+            scheduler.shutdownNow();
+        }
+    }
+
+    @Test
     void questionPoolRepeatsWhileAttemptKeepsIncreasing() throws Exception {
         ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
         StubClient first = new StubClient(1);
@@ -138,6 +163,54 @@ class GameRoomTest {
             assertNotNull(result);
             assertEquals("WIN", Payloads.parseGameOver(result.getPayload()).result());
             assertTrue(room.isFinished());
+        } finally {
+            scheduler.shutdownNow();
+        }
+    }
+
+    @Test
+    void playerForfeitSendsLossAndWinToBothPlayers() throws Exception {
+        ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
+        FakeMatches matches = new FakeMatches();
+        StubClient first = new StubClient(1);
+        StubClient second = new StubClient(2);
+        GameRoom room = new GameRoom("forfeit", first, second, BANK,
+                GameRoom.THREE_MINUTES, matches, scheduler);
+        try {
+            room.start();
+            room.forfeit(second);
+            assertEquals(EndReason.FORFEIT, matches.reason);
+            assertEquals(2L, matches.forfeiting);
+            assertEquals("WIN", Payloads.parseGameOver(
+                    first.finished.poll(2, TimeUnit.SECONDS).getPayload()).result());
+            assertEquals("LOSE", Payloads.parseGameOver(
+                    second.finished.poll(2, TimeUnit.SECONDS).getPayload()).result());
+            assertTrue(room.isFinished());
+            room.forfeit(second);
+            assertEquals(1, matches.calls);
+        } finally {
+            scheduler.shutdownNow();
+        }
+    }
+
+    @Test
+    void rankedResultStillBroadcastsWhenSavingFails() throws Exception {
+        ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
+        FakeMatches matches = new FakeMatches();
+        matches.fail = true;
+        StubClient first = new StubClient(1);
+        StubClient second = new StubClient(2);
+        GameRoom room = new GameRoom("forfeit-db-error", first, second, BANK,
+                GameRoom.THREE_MINUTES, matches, scheduler);
+        try {
+            room.start();
+            room.forfeit(first);
+            assertNotNull(first.firstOrNull(MessageType.MATCH_ERROR));
+            assertNotNull(second.firstOrNull(MessageType.MATCH_ERROR));
+            assertEquals("LOSE", Payloads.parseGameOver(
+                    first.finished.poll(2, TimeUnit.SECONDS).getPayload()).result());
+            assertEquals("WIN", Payloads.parseGameOver(
+                    second.finished.poll(2, TimeUnit.SECONDS).getPayload()).result());
         } finally {
             scheduler.shutdownNow();
         }
@@ -214,7 +287,7 @@ class GameRoomTest {
     }
 
     private static Payloads.QuestionData takeQuestion(StubClient client) throws InterruptedException {
-        Message message = client.questions.poll(2, TimeUnit.SECONDS);
+        Message message = client.questions.poll(3, TimeUnit.SECONDS);
         assertNotNull(message);
         return Payloads.parseQuestion(message.getPayload());
     }
@@ -241,6 +314,7 @@ class GameRoomTest {
         MatchResult second;
         EndReason reason;
         Long forfeiting;
+        boolean fail;
 
         FakeMatches() { super(QuestionFixtures.offlineDatabase()); }
 
@@ -253,6 +327,7 @@ class GameRoomTest {
             this.second = second;
             this.reason = reason;
             this.forfeiting = forfeiting;
+            if (fail) throw new SQLException("Injected database failure");
         }
     }
 
@@ -284,6 +359,11 @@ class GameRoomTest {
         Message first(MessageType type) {
             return messages.stream().filter(message -> message.getType() == type)
                     .findFirst().orElseThrow();
+        }
+
+        Message firstOrNull(MessageType type) {
+            return messages.stream().filter(message -> message.getType() == type)
+                    .findFirst().orElse(null);
         }
     }
 }

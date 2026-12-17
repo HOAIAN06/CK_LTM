@@ -11,6 +11,7 @@ import com.nihongoquest.server.question.QuestionService;
 import com.nihongoquest.server.quiz.QuizSetRepository;
 import com.nihongoquest.server.quiz.QuizSetService;
 import com.nihongoquest.server.quizroom.QuizRoomManager;
+import com.nihongoquest.server.quizroom.QuizRoomReportRepository;
 
 import com.nihongoquest.common.protocol.Protocol;
 import com.nihongoquest.server.database.Database;
@@ -76,7 +77,8 @@ public class GameServer {
         this.matchmakingManager = new MatchmakingManager(
                 questionService, matchRepository, scheduler);
         QuizSetService quizSetService = new QuizSetService(new QuizSetRepository(database));
-        this.quizRoomManager = new QuizRoomManager(quizSetService, scheduler);
+        this.quizRoomManager = new QuizRoomManager(quizSetService, scheduler,
+                new QuizRoomReportRepository(database));
         this.quizRoomManager.setMediaRelay(mediaRelay);
         this.mediaRelay.setMediaDisconnectListener(quizRoomManager::reissueMediaSession);
         SocialService socialService = new SocialService(new FriendshipRepository(database),

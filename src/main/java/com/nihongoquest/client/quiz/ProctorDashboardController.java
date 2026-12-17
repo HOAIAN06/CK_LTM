@@ -224,6 +224,8 @@ public final class ProctorDashboardController {
                 stopMonitoring();
                 finishButton.setText("Về trang chủ");
             }
+            case QUIZ_ROOM_HOST_REPORT -> app.showQuizRoomReport(Payloads.fromJson(
+                    message.getPayload(), Payloads.QuizRoomHostReport.class));
             case QUIZ_ROOM_CANCEL -> { close(); app.showMatchmaking(); }
             case QUIZ_ERROR -> showError(message.payloadText());
             default -> { }
