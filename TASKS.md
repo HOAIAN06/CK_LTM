@@ -1,5 +1,53 @@
 # TASKS — Backlog triển khai
 
+## P0.1 — Tạo phòng và tham gia phòng
+
+- [x] Chỉ cho tạo phòng sau khi tải được bộ đề công khai; có nút tải lại khi lỗi.
+- [x] Khóa thao tác trong lúc gửi yêu cầu, chặn nhập PIN không phải số hoặc quá 6 chữ số,
+  hỗ trợ Enter để tham gia và hiển thị lỗi cụ thể hơn.
+- [x] Cho host sao chép PIN nhanh từ lobby.
+- [x] Khi host mất kết nối ở lobby, giữ phòng 2 phút cho reconnect; quá hạn thì hủy phòng,
+  thông báo thành viên và giải phóng PIN.
+- [x] Không cho host gửi yêu cầu start khi snapshot lobby đã báo phòng bắt đầu.
+- [ ] Kiểm tra thủ công host/player trên hai máy trong LAN, gồm reconnect trong và sau thời hạn.
+
+## P0.2 — Đầu hàng và kết quả trận
+
+- [x] Ranked: có nút đầu hàng xác nhận; server kết thúc trận 1v1, lưu `FORFEIT` và gửi WIN/LOSE
+  cho cả hai người chơi, kể cả khi lưu DB lỗi.
+- [x] Quiz Room: người đầu hàng bị loại; nhiều người còn lại tiếp tục, 1v1 hoặc chỉ còn một người
+  thì phòng kết thúc ngay.
+- [x] Hết giờ/đầu hàng: gửi bảng kết quả chung và hiển thị giao diện thắng/thua/hòa cho người chơi
+  đang kết nối; người đã đầu hàng ở phòng nhiều người chờ kết quả cuối.
+- [x] Thêm protocol message mới nhưng giữ nguyên payload `QUIZ_ROOM_FINISHED` cho client cũ.
+- [x] Cập nhật schema mới và migration cho database Ranked đã tồn tại.
+- [ ] Chạy migration trên database thực và demo đầu hàng/hết giờ với nhiều client.
+
+## P0.3 — Báo cáo sau Quiz Room cho host
+
+- [x] Lưu báo cáo theo từng room gồm tổng quan, người chơi, xếp hạng, từng câu hỏi,
+  lựa chọn đã chọn, đúng/sai, bỏ trống và thời gian phản hồi.
+- [x] Chỉ chủ host của report được tải chi tiết; host có thể xem report sau trận hoặc mở lịch sử
+  theo từng trang, có chế độ host chơi và host giám sát.
+- [x] Báo cáo được tạo server-side; DB lưu bất đồng bộ để không chặn khóa room/timer; lỗi lưu trữ
+  được báo rõ và report tạm thời vẫn tới host đang kết nối.
+- [x] Bổ sung migration, protocol, UI, test và tài liệu demo.
+- [x] Làm lại UI báo cáo theo luồng đọc rõ ràng: chọn lịch sử, tổng quan, xếp hạng có tiêu đề cột,
+  phân tích phân bố lựa chọn; tách cảnh báo database khỏi nội dung report đang xem.
+- [x] Chạy migration trên Supabase; xác nhận repository đọc được bảng và truy vấn lịch sử/chi tiết theo host.
+- [x] Restart dashboard server và hai client sau build; server xác nhận đang nghe ở cổng 5000.
+- [x] Hiển thị danh sách trận host đã tổ chức, không tự mở report khi vào lịch sử; chỉ tải chi tiết
+  sau khi chọn trận; tải tiếp theo trang 50 bản.
+- [ ] Đăng nhập, kết thúc một trận mới rồi xác nhận report được lưu và mở lại; demo host chơi,
+  host giám sát, host offline và truy cập chéo.
+
+## P0.4 — Phản hồi trả lời câu hỏi
+
+- [x] Ranked 1v1 và Quiz Room: đáp án đúng chuyển câu ngay; đáp án sai giữ phản hồi
+  trong 2 giây rồi mới chuyển câu, do server điều phối để timer không chạy ngầm.
+- [x] Dùng màu semantic và animation pulse/shake nhất quán; kiểm thử đúng/sai ở hai mode.
+- [ ] Demo thủ công trên hai client để kiểm tra cảm giác chuyển câu và hiệu ứng thực tế.
+
 ## P0 — Chặn lỗi chính
 
 - [x] Sửa camera preview đen khi demo LAN: hiển thị frame local trong lobby, không hiện

@@ -201,6 +201,24 @@ public class GameClient {
         send(MessageType.QUIZ_ANSWER, Payloads.toJson(answer));
     }
 
+    public void forfeitMatch() {
+        send(MessageType.MATCH_FORFEIT, "");
+    }
+
+    public void forfeitQuizRoom() {
+        send(MessageType.QUIZ_ROOM_FORFEIT, "");
+    }
+
+    public void listQuizRoomReports(long offset) {
+        send(MessageType.QUIZ_REPORT_LIST, Payloads.toJson(
+                new Payloads.QuizRoomReportListRequest(offset)));
+    }
+
+    public void getQuizRoomReport(String reportId) {
+        send(MessageType.QUIZ_REPORT_GET, Payloads.toJson(
+                new Payloads.QuizRoomReportRequest(reportId)));
+    }
+
     public void leaveQuizRoom() {
         send(MessageType.QUIZ_ROOM_LEAVE, "");
     }

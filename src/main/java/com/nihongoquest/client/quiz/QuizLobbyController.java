@@ -46,6 +46,7 @@ public class QuizLobbyController implements NavigationGuard {
     @FXML private Label titleLabel;
     @FXML private Label countLabel;
     @FXML private Label statusLabel;
+    @FXML private Button copyPinButton;
     @FXML private ListView<Payloads.QuizLobbyPlayer> playerList;
     @FXML private Button startButton;
     @FXML private Button leaveButton;
@@ -53,7 +54,6 @@ public class QuizLobbyController implements NavigationGuard {
     @FXML private Label proctoringLabel;
     @FXML private ImageView cameraPreview;
     @FXML private VBox cameraPanel;
-    @FXML private Button copyPinButton;
 
     private ClientApp app;
     private GameClient gameClient;
@@ -173,6 +173,7 @@ public class QuizLobbyController implements NavigationGuard {
         retryCameraButton.setVisible(monitored && !host);
         retryCameraButton.setManaged(monitored && !host);
         statusLabel.setText(QuizRoomUi.lobbyStatus(lobby, startRequestPending));
+        statusLabel.getStyleClass().removeAll("status-success", "status-error");
         LOGGER.info(() -> "quiz_lobby_updated pin=" + maskPin(lobby.pin())
                 + " host=" + host
                 + " connectedPlayers=" + QuizRoomUi.connectedPlayerCount(lobby.members())

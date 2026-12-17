@@ -10,10 +10,12 @@ import com.nihongoquest.server.quiz.QuizSetService;
 import org.junit.jupiter.api.Test;
 
 import java.net.Socket;
+import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -63,6 +65,39 @@ class QuizRoomManagerTest {
             assertEquals("PROCTORING_HOST_CANNOT_PLAY", error.getCode());
             assertEquals(0, manager.activeRoomCount());
         } finally {
+            scheduler.shutdownNow();
+        }
+    }
+
+    @Test
+    void hostDisconnectExpiresLobbyAndReleasesRoomPin() throws Exception {
+        ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
+        QuizRoomManager manager = new QuizRoomManager(new FakeQuizSets(), scheduler,
+                () -> 123456, Duration.ofMillis(80));
+        StubClient host = new StubClient(1);
+        StubClient guest = new StubClient(2);
+        try {
+            manager.create(host, new Payloads.QuizRoomCreateRequest(5, 3, true, false));
+            manager.join(guest, "123456");
+            host.connected = false;
+            manager.disconnected(host);
+
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+            while (manager.activeRoomCount() != 0 && System.nanoTime() < deadline) {
+                Thread.sleep(10);
+            }
+
+            assertEquals(0, manager.activeRoomCount());
+            assertEquals("HOST_DISCONNECTED",
+                    guest.messages.stream()
+                            .filter(message -> message.getType() == MessageType.QUIZ_ROOM_CANCEL)
+                            .findFirst().orElseThrow().payloadText());
+            StubClient replacement = new StubClient(3);
+            manager.create(replacement,
+                    new Payloads.QuizRoomCreateRequest(5, 3, true, false));
+            assertEquals("123456", created(replacement).lobby().pin());
+        } finally {
+            manager.shutdown();
             scheduler.shutdownNow();
         }
     }
@@ -130,13 +165,14 @@ class QuizRoomManagerTest {
 
     private static final class StubClient extends ClientHandler {
         final List<Message> messages = new CopyOnWriteArrayList<>();
+        volatile boolean connected = true;
 
         StubClient(long id) {
             super(new Socket());
             setAuthenticatedPlayer(id, "player" + id);
         }
 
-        @Override public boolean isConnected() { return true; }
+        @Override public boolean isConnected() { return connected; }
         @Override public void send(Message message) { messages.add(message); }
     }
 }

@@ -2,6 +2,17 @@
 
 ## Cập nhật gần nhất
 
+- Ngày: 2026-12-17
+- Phiên: Tích hợp Quiz Room reports/history và answer feedback lên nhánh cập nhật từ `origin/main`.
+- Đã làm:
+  - Giữ nguyên giao diện Calm Study và các thay đổi Electron mới nhất trên `origin/main`.
+  - Ghép lại các điều khiển tải bộ đề, xem lịch sử host, đầu hàng và màn hình kết quả vào FXML hiện hành.
+  - Bổ sung kiểu hiển thị bảng xếp hạng cuối, style cho báo cáo và kiểm tra binding FXML.
+- Kiểm thử: `mvnw.cmd clean test` bằng JDK 21 — **153 test pass**, 0 failure, 0 error, 0 skipped.
+- Chưa làm: demo nhiều client trong LAN và kiểm tra trực quan thủ công trên Windows; các mục này vẫn cần môi trường demo thật.
+
+## Cập nhật gần nhất
+
 - Ngày: 2026-11-15
 - Phiên: **Desktop (Electron + React + TypeScript) — Phase 0 audit + Phase 2 foundation.**
 - Nhánh: `feature/electron-desktop` (tạo từ HEAD `feature/ui-quiz-flow`; **chưa commit**).

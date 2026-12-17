@@ -31,7 +31,9 @@
         </HBox>
     </top>
     <center>
-        <HBox spacing="16" styleClass="battle-content,page-surface,quiz-battle-page">
+        <StackPane>
+        <HBox fx:id="gameArea" spacing="16"
+              styleClass="battle-content,page-surface,quiz-battle-page">
             <VBox spacing="12" HBox.hgrow="ALWAYS">
                 <HBox alignment="CENTER_LEFT" spacing="16" styleClass="battle-hud">
                     <VBox spacing="1" styleClass="battle-score-block">
@@ -92,6 +94,8 @@
                     <Label text="Câu hỏi và điểm số do server quyết định."
                            styleClass="helper-text"/>
                     <Region HBox.hgrow="ALWAYS"/>
+                    <Button fx:id="forfeitButton" text="Đầu hàng / Nhận thua"
+                            onAction="#onForfeit" styleClass="danger-outline-button"/>
                     <Button fx:id="leaveButton" text="Rời phòng" onAction="#onLeave"
                             styleClass="danger-outline-button"/>
                 </HBox>
@@ -116,5 +120,21 @@
                           styleClass="leaderboard-list"/>
             </VBox>
         </HBox>
+        <VBox fx:id="resultArea" alignment="CENTER" spacing="14" maxWidth="760"
+              visible="false" managed="false" styleClass="result-card,quiz-result-card">
+            <Label text="KẾT QUẢ PHÒNG QUIZ" styleClass="result-eyebrow"/>
+            <Label fx:id="resultTitleLabel" text="CHIẾN THẮNG!"
+                   styleClass="result-title"/>
+            <Label fx:id="resultMessageLabel" text="Phòng đã kết thúc."
+                   wrapText="true" styleClass="status-label"/>
+            <Label fx:id="resultScoreLabel" text="Điểm của bạn: 0"
+                   styleClass="result-score"/>
+            <Label text="BẢNG XẾP HẠNG CUỐI CÙNG" styleClass="section-title"/>
+            <ListView fx:id="resultLeaderboardList" prefHeight="300"
+                      maxWidth="650" styleClass="leaderboard-list"/>
+            <Button text="Về trang chủ" onAction="#onLeave"
+                    styleClass="primary-button"/>
+        </VBox>
+        </StackPane>
     </center>
 </BorderPane>

@@ -5,6 +5,7 @@ NihongoQuest là ứng dụng thi đấu và luyện tiếng Nhật realtime the
 ## Mục tiêu hiện tại
 
 - Ổn định luồng player vào Quiz Room và host bắt đầu phòng.
+- Có thể đầu hàng trong Ranked hoặc Quiz Room; kết quả cuối được server quyết định và gửi cho người chơi.
 - Camera/proctoring mượt, không khóa lobby hoặc JavaFX UI.
 - Khi camera lỗi, player vẫn vào quiz và nhận thông báo rõ ràng.
 - Phát hiện gian lận có trạng thái, bằng chứng và giới hạn false positive rõ ràng; AI chỉ cảnh báo, không tự kết luận thay host.

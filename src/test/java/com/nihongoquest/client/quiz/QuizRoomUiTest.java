@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -36,6 +37,11 @@ class QuizRoomUiTest {
                 lobby(false, Payloads.CameraStatus.READY, true, true), false));
         assertFalse(QuizRoomUi.canHostStart(
                 lobby(true, Payloads.CameraStatus.READY, true, false), false));
+        Payloads.QuizLobbyData started = eligible;
+        started = new Payloads.QuizLobbyData(started.pin(), started.title(),
+                started.hostUsername(), started.currentUserHost(), started.hostPlays(),
+                started.proctoringEnabled(), true, started.playerCount(), started.members());
+        assertFalse(QuizRoomUi.canHostStart(started, false));
     }
 
     @Test
@@ -50,6 +56,38 @@ class QuizRoomUiTest {
         assertTrue(denied.contains("vẫn có thể bắt đầu"));
         assertTrue(failed.contains("vẫn có thể bắt đầu"));
         assertTrue(initializing.contains("vẫn có thể bắt đầu"));
+    }
+
+    @Test
+    void lobbyExplainsHostReconnectGraceWhenHostIsOffline() {
+        List<Payloads.QuizLobbyPlayer> members = List.of(
+                new Payloads.QuizLobbyPlayer(1, "host", true, false, false,
+                        Payloads.CameraStatus.NOT_APPLICABLE,
+                        Payloads.CalibrationStatus.NOT_REQUIRED, 0),
+                new Payloads.QuizLobbyPlayer(2, "player1", false, true, true,
+                        Payloads.CameraStatus.NOT_REQUIRED,
+                        Payloads.CalibrationStatus.NOT_REQUIRED, 0));
+        Payloads.QuizLobbyData lobby = new Payloads.QuizLobbyData("123456", "Demo", "host",
+                false, false, false, false, 1, members);
+
+        assertTrue(QuizRoomUi.lobbyStatus(lobby, false).contains("2 phút"));
+    }
+
+    @Test
+    void quizResultDistinguishesWinLossDrawAndForfeit() {
+        List<Payloads.QuizLeaderboardEntry> entries = List.of(
+                new Payloads.QuizLeaderboardEntry(1, 1, "winner", 1000, 1, true),
+                new Payloads.QuizLeaderboardEntry(2, 2, "loser", 500, 1, true));
+        assertEquals("CHIẾN THẮNG!", QuizRoomUi.resultText(entries, List.of(), 1));
+        assertEquals("THUA CUỘC", QuizRoomUi.resultText(entries, List.of(), 2));
+
+        List<Payloads.QuizLeaderboardEntry> draw = List.of(
+                new Payloads.QuizLeaderboardEntry(1, 1, "first", 1000, 1, true),
+                new Payloads.QuizLeaderboardEntry(1, 2, "second", 1000, 1, true));
+        assertEquals("HÒA!", QuizRoomUi.resultText(draw, List.of(), 1));
+        assertEquals("HÒA!", QuizRoomUi.resultText(draw, List.of(), 2));
+
+        assertEquals("THUA CUỘC", QuizRoomUi.resultText(entries, List.of(1L), 1));
     }
 
     private static Payloads.QuizLobbyData lobby(boolean host,

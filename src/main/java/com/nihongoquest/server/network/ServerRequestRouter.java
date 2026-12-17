@@ -63,6 +63,7 @@ public class ServerRequestRouter {
             case FIND_MATCH -> handleFindMatch(client, message);
             case CANCEL_MATCH -> matchmaking.dequeue(client);
             case ANSWER -> handleAnswer(client, message);
+            case MATCH_FORFEIT -> handleForfeit(client);
             case QUIZ_SET_LIST -> handleQuizSetList(client, message);
             case QUIZ_SET_GET -> handleQuizSetGet(client, message);
             case QUIZ_SET_SAVE -> handleQuizSetSave(client, message);
@@ -72,6 +73,9 @@ public class ServerRequestRouter {
             case QUIZ_ROOM_JOIN -> handleQuizRoomJoin(client, message);
             case QUIZ_ROOM_START -> handleQuizAction(client, quizRooms::start);
             case QUIZ_ANSWER -> handleQuizAnswer(client, message);
+            case QUIZ_ROOM_FORFEIT -> handleQuizAction(client, quizRooms::forfeit);
+            case QUIZ_REPORT_LIST -> handleQuizReportList(client, message);
+            case QUIZ_REPORT_GET -> handleQuizReportGet(client, message);
             case PROCTOR_STATUS_REPORT -> handleProctorStatus(client, message);
             case PROCTOR_EVENT_REPORT -> handleProctorEvent(client, message);
             case QUIZ_ROOM_LEAVE -> handleQuizAction(client, quizRooms::leave);
@@ -305,6 +309,37 @@ public class ServerRequestRouter {
             room.handleAnswer(client, answer);
         } catch (IllegalArgumentException e) {
             LOGGER.warning("Đáp án không hợp lệ từ " + client.getDisplayName());
+        }
+    }
+
+    private void handleForfeit(ClientHandler client) {
+        GameRoom room = client.getCurrentRoom();
+        if (room != null) room.forfeit(client);
+    }
+
+    private void handleQuizReportList(ClientHandler client, Message message) {
+        try {
+            long offset = message.getPayload() == null || message.getPayload().isNull()
+                    ? 0
+                    : Payloads.fromJson(message.getPayload(),
+                            Payloads.QuizRoomReportListRequest.class).offset();
+            quizRooms.listReports(client, offset);
+        } catch (QuizRoomException error) {
+            client.send(new Message(MessageType.QUIZ_REPORT_ERROR, error.getCode()));
+        } catch (IllegalArgumentException | NullPointerException error) {
+            client.send(new Message(MessageType.QUIZ_REPORT_ERROR, "BAD_REQUEST"));
+        }
+    }
+
+    private void handleQuizReportGet(ClientHandler client, Message message) {
+        try {
+            Payloads.QuizRoomReportRequest request = Payloads.fromJson(
+                    message.getPayload(), Payloads.QuizRoomReportRequest.class);
+            quizRooms.getReport(client, request.reportId());
+        } catch (QuizRoomException error) {
+            client.send(new Message(MessageType.QUIZ_REPORT_ERROR, error.getCode()));
+        } catch (IllegalArgumentException | NullPointerException error) {
+            client.send(new Message(MessageType.QUIZ_REPORT_ERROR, "BAD_REQUEST"));
         }
     }
 

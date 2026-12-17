@@ -51,6 +51,17 @@ class MatchRepositoryTest {
     }
 
     @Test
+    void storesForfeitAsTheMatchEndReason() throws Exception {
+        JdbcStub jdbc = new JdbcStub();
+        new MatchRepository(jdbc.database()).saveResult(
+                new MatchResult(1, 0, 0, 0), new MatchResult(2, 0, 0, 0),
+                180, EndReason.FORFEIT, 2L);
+
+        assertEquals("FORFEIT", jdbc.writes.getFirst().params().get(7));
+        assertEquals(1L, jdbc.writes.getFirst().params().get(5));
+    }
+
+    @Test
     void disconnectOverridesScoreWhenChoosingWinner() {
         MatchResult first = new MatchResult(1, 10, 10, 10);
         MatchResult second = new MatchResult(2, 0, 0, 0);

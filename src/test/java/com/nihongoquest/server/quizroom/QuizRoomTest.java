@@ -9,14 +9,17 @@ import com.nihongoquest.server.question.QuestionFixtures;
 import org.junit.jupiter.api.Test;
 
 import java.net.Socket;
+import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static com.nihongoquest.server.question.QuestionFixtures.question;
 import static org.junit.jupiter.api.Assertions.*;
@@ -135,6 +138,35 @@ class QuizRoomTest {
     }
 
     @Test
+    void incorrectAnswerWaitsForFeedbackWhileCorrectAnswerAdvancesImmediately() throws Exception {
+        ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
+        StubClient host = new StubClient(1);
+        StubClient guest = new StubClient(2);
+        QuizRoom room = room(host, true, scheduler, new AtomicLong(), new AtomicInteger());
+        try {
+            room.join(guest);
+            room.start(host);
+            Payloads.QuizQuestionData first = questionData(host);
+            room.answer(host, answer(first, 0));
+            assertEquals(2, host.count(MessageType.QUIZ_QUESTION),
+                    "a correct answer must advance immediately");
+
+            Payloads.QuizQuestionData second = questionData(host);
+            room.answer(host, answer(second, 1));
+            assertEquals(2, host.count(MessageType.QUIZ_QUESTION),
+                    "an incorrect answer must leave time to read the feedback");
+            Thread.sleep(1_800);
+            assertEquals(2, host.count(MessageType.QUIZ_QUESTION));
+            Thread.sleep(400);
+            assertEquals(3, host.count(MessageType.QUIZ_QUESTION));
+            assertEquals(3, questionData(host).attempt());
+        } finally {
+            room.cancelByHost(host);
+            scheduler.shutdownNow();
+        }
+    }
+
+    @Test
     void disconnectRejoinsSameAttemptButExplicitLeaveCannotRejoin() {
         ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
         AtomicLong time = new AtomicLong();
@@ -169,6 +201,62 @@ class QuizRoomTest {
     }
 
     @Test
+    void disconnectedLobbyHostGetsReconnectGraceThenRoomIsCancelled() throws Exception {
+        ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
+        StubClient host = new StubClient(1);
+        StubClient guest = new StubClient(2);
+        CountDownLatch finished = new CountDownLatch(1);
+        QuizRoom room = new QuizRoom("123456", host, "Demo", true, false, 180, BANK,
+                scheduler, System::nanoTime, Duration.ofMillis(80), ignored -> finished.countDown());
+        try {
+            room.join(guest);
+            host.connected = false;
+            room.disconnected(host);
+
+            Payloads.QuizLobbyData lobby = Payloads.fromJson(
+                    guest.last(MessageType.QUIZ_LOBBY_UPDATE).getPayload(),
+                    Payloads.QuizLobbyData.class);
+            assertFalse(lobby.members().getFirst().connected());
+            assertTrue(finished.await(2, TimeUnit.SECONDS));
+            assertEquals("HOST_DISCONNECTED",
+                    guest.last(MessageType.QUIZ_ROOM_CANCEL).payloadText());
+            assertTrue(room.isFinished());
+        } finally {
+            scheduler.shutdownNow();
+        }
+    }
+
+    @Test
+    void hostReconnectDuringLobbyGraceKeepsRoomOpen() throws Exception {
+        ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
+        StubClient host = new StubClient(1);
+        StubClient guest = new StubClient(2);
+        AtomicInteger finished = new AtomicInteger();
+        QuizRoom room = new QuizRoom("123456", host, "Demo", true, false, 180, BANK,
+                scheduler, System::nanoTime, Duration.ofMillis(150),
+                ignored -> finished.incrementAndGet());
+        try {
+            room.join(guest);
+            host.connected = false;
+            room.disconnected(host);
+            StubClient reconnectedHost = new StubClient(1);
+            assertTrue(room.reconnect(reconnectedHost));
+
+            Thread.sleep(250);
+
+            assertFalse(room.isFinished());
+            assertEquals(0, finished.get());
+            Payloads.QuizRejoinData rejoin = Payloads.fromJson(
+                    reconnectedHost.last(MessageType.QUIZ_REJOINED).getPayload(),
+                    Payloads.QuizRejoinData.class);
+            assertTrue(rejoin.lobby().members().getFirst().connected());
+            room.cancelByHost(reconnectedHost);
+        } finally {
+            scheduler.shutdownNow();
+        }
+    }
+
+    @Test
     void roomRepeatsQuestionsAndFinishesAtSharedDeadline() {
         ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
         AtomicLong time = new AtomicLong();
@@ -184,8 +272,9 @@ class QuizRoomTest {
                         host.last(MessageType.QUIZ_QUESTION).getPayload(),
                         Payloads.QuizQuestionData.class);
                 assertEquals(attempt, current.attempt());
-                room.answer(host, answer(current, 1));
+                room.answer(host, answer(current, 0));
             }
+
             Payloads.QuizQuestionData repeated = Payloads.fromJson(
                     host.last(MessageType.QUIZ_QUESTION).getPayload(),
                     Payloads.QuizQuestionData.class);
@@ -200,6 +289,129 @@ class QuizRoomTest {
                     host.last(MessageType.QUIZ_ROOM_FINISHED).getPayload(),
                     Payloads.QuizLeaderboardData.class);
             assertTrue(finalBoard.finished());
+            Payloads.QuizRoomResultData result = Payloads.fromJson(
+                    host.last(MessageType.QUIZ_ROOM_RESULT).getPayload(),
+                    Payloads.QuizRoomResultData.class);
+            assertEquals("TIME_LIMIT", result.endReason());
+            assertTrue(result.forfeitedUserIds().isEmpty());
+        } finally {
+            scheduler.shutdownNow();
+        }
+    }
+
+    @Test
+    void finalReportAggregatesAnswersTimeoutsChoicesAndResponseTimes() throws InterruptedException {
+        ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
+        AtomicLong time = new AtomicLong();
+        AtomicReference<Payloads.QuizRoomHostReport> report = new AtomicReference<>();
+        StubClient host = new StubClient(1);
+        StubClient guest = new StubClient(2);
+        QuizRoom room = new QuizRoom("123456", host, "Demo", true, false, 180, BANK,
+                scheduler, time::get, QuizRoom.HOST_RECONNECT_GRACE,
+                ignored -> { }, report::set);
+        try {
+            room.join(guest);
+            room.start(host);
+            Payloads.QuizQuestionData hostQuestion = questionData(host);
+            Payloads.QuizQuestionData guestQuestion = questionData(guest);
+            room.answer(host, answer(hostQuestion, 0));
+            room.answer(guest, answer(guestQuestion, 1));
+
+            time.set(TimeUnit.SECONDS.toNanos(31));
+            room.answer(host, answer(questionData(host), 0));
+            Thread.sleep(2_100);
+            time.set(TimeUnit.MINUTES.toNanos(3));
+            room.answer(guest, answer(questionData(guest), 0));
+
+            Payloads.QuizRoomHostReport finalReport = report.get();
+            assertNotNull(finalReport);
+            assertEquals("TIME_LIMIT", finalReport.endReason());
+            Payloads.QuizRoomPlayerStats hostStats = finalReport.players().stream()
+                    .filter(player -> player.userId() == 1).findFirst().orElseThrow();
+            assertEquals(3, hostStats.questionsPresented());
+            assertEquals(1, hostStats.answersSubmitted());
+            assertEquals(1, hostStats.correctAnswers());
+            assertEquals(2, hostStats.timedOut());
+            assertEquals(100.0, hostStats.accuracyPercent());
+
+            Payloads.QuizRoomQuestionStats questionStats = finalReport.questions().getFirst();
+            assertEquals(2, questionStats.presentations());
+            assertEquals(2, questionStats.answersSubmitted());
+            assertEquals(1, questionStats.correctAnswers());
+            assertEquals(1, questionStats.incorrectAnswers());
+            assertEquals(0, questionStats.timedOut());
+            assertEquals(50.0, questionStats.accuracyPercent());
+            assertEquals(1, questionStats.choices().stream()
+                    .filter(Payloads.QuizRoomChoiceStats::correct)
+                    .mapToInt(Payloads.QuizRoomChoiceStats::selectedCount).sum());
+            Payloads.QuizRoomQuestionStats timedOutQuestion = finalReport.questions().stream()
+                    .filter(question -> question.position() == 2).findFirst().orElseThrow();
+            assertEquals(2, timedOutQuestion.timedOut());
+        } finally {
+            scheduler.shutdownNow();
+        }
+    }
+
+    @Test
+    void forfeitsEliminatePlayersAndFinishWhenOnlyOneRemains() {
+        ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
+        StubClient host = new StubClient(1);
+        StubClient first = new StubClient(2);
+        StubClient second = new StubClient(3);
+        QuizRoom room = room(host, true, scheduler, new AtomicLong(), new AtomicInteger());
+        try {
+            room.join(first);
+            room.join(second);
+            room.start(host);
+
+            room.forfeit(first);
+            assertFalse(room.isFinished());
+            Payloads.QuizLeaderboardData liveBoard = Payloads.fromJson(
+                    host.last(MessageType.QUIZ_LEADERBOARD).getPayload(),
+                    Payloads.QuizLeaderboardData.class);
+            Payloads.QuizForfeitData forfeit = Payloads.fromJson(
+                    host.last(MessageType.QUIZ_ROOM_FORFEIT_UPDATE).getPayload(),
+                    Payloads.QuizForfeitData.class);
+            assertEquals(2L, forfeit.userId());
+            assertFalse(liveBoard.finished());
+
+            room.forfeit(second);
+            assertTrue(room.isFinished());
+            for (StubClient client : List.of(host, first, second)) {
+                Payloads.QuizRoomResultData finalBoard = Payloads.fromJson(
+                        client.last(MessageType.QUIZ_ROOM_RESULT).getPayload(),
+                        Payloads.QuizRoomResultData.class);
+                assertEquals("FORFEIT", finalBoard.endReason());
+                assertEquals(List.of(2L, 3L), finalBoard.forfeitedUserIds());
+                assertEquals(1, finalBoard.entries().getFirst().rank());
+            }
+            assertDoesNotThrow(() -> room.forfeit(first));
+        } finally {
+            room.shutdown();
+            scheduler.shutdownNow();
+        }
+    }
+
+    @Test
+    void forfeitingInDuelImmediatelyBroadcastsFinalResults() {
+        ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
+        StubClient host = new StubClient(1);
+        StubClient guest = new StubClient(2);
+        QuizRoom room = room(host, true, scheduler, new AtomicLong(), new AtomicInteger());
+        try {
+            room.join(guest);
+            room.start(host);
+            room.forfeit(guest);
+
+            assertTrue(room.isFinished());
+            for (StubClient client : List.of(host, guest)) {
+                Payloads.QuizRoomResultData result = Payloads.fromJson(
+                        client.last(MessageType.QUIZ_ROOM_RESULT).getPayload(),
+                        Payloads.QuizRoomResultData.class);
+                assertEquals("FORFEIT", result.endReason());
+                assertEquals(List.of(2L), result.forfeitedUserIds());
+                assertEquals(2, result.entries().size());
+            }
         } finally {
             scheduler.shutdownNow();
         }

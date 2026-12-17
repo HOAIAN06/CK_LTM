@@ -92,6 +92,16 @@
 - Tự thử lại tối đa 3 lần, mỗi lần sau 5 giây; timeout frame đầu tiên là 10 giây.
 - Hết giới hạn thì giữ quiz hoạt động, báo `FAILED` và chờ người chơi bấm thử lại.
 
+## D-009 — Báo cáo Quiz Room do server tạo và sở hữu bởi host
+
+- Trạng thái: đã quyết định và triển khai.
+- Server là nguồn sự thật cho điểm, đáp án, timeout và thời gian phản hồi; client chỉ render report.
+- Lưu một snapshot JSONB cùng metadata/index cho lịch sử; chi tiết luôn truy vấn với cặp `host_id + report_id`.
+- Chỉ host nhận report cuối; host chơi và host giám sát dùng cùng một luồng báo cáo.
+- Lỗi DB không ngăn gửi kết quả trận hay cleanup room; report tạm thời chỉ gửi được tới host còn online.
+- Lịch sử hiển thị toàn bộ report đã lưu theo từng trang 50 bản; host chủ động tải thêm để giữ
+  payload TCP và thời gian truy vấn ở mức nhỏ. Màn hình không tự chọn report khi mở lịch sử.
+
 ## D-009 — Dữ liệu hình ảnh không chắc chắn là UNKNOWN
 
 - Trạng thái: đã quyết định và triển khai

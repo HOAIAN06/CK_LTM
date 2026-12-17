@@ -9,6 +9,7 @@ import com.nihongoquest.common.protocol.Message;
 import com.nihongoquest.common.protocol.Payloads;
 import com.fasterxml.jackson.databind.JsonNode;
 import javafx.animation.KeyFrame;
+import javafx.animation.PauseTransition;
 import javafx.animation.Timeline;
 import javafx.application.Platform;
 import javafx.event.ActionEvent;
@@ -16,6 +17,8 @@ import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
+import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonType;
 import javafx.util.Duration;
 
 import java.util.List;
@@ -40,12 +43,17 @@ public class BattleController {
     private Label questionLabel;
 
     @FXML
+    private Label answerFeedbackLabel;
+
+    @FXML
     private ProgressBar timeProgressBar;
 
     @FXML
     private Label timeLabel;
     @FXML
     private Label matchTimeLabel;
+    @FXML
+    private Button forfeitButton;
 
     @FXML
     private Button answerAButton;
@@ -70,6 +78,9 @@ public class BattleController {
     private long matchCountdownDurationMillis;
     private long matchCountdownStartedNanos;
     private String roomId;
+    private boolean finished;
+    private boolean preserveFeedbackForNextQuestion;
+    private PauseTransition feedbackClear;
 
     public void setSession(ClientApp app, GameClient gameClient, Player player,
                            String roomId, String opponentUsername, int durationSeconds) {
@@ -97,6 +108,7 @@ public class BattleController {
                     timeProgressBar.setProgress(0);
                     timeLabel.setText("--");
                     setAnswersDisabled(true);
+                    forfeitButton.setDisable(true);
                 }));
     }
 
@@ -130,14 +142,33 @@ public class BattleController {
             case GAME_OVER -> showGameOver(message.getPayload());
             case MATCH_ERROR -> {
                 stopCountdown();
-                questionLabel.setText("Đối thủ đã ngắt kết nối");
+                questionLabel.setText("Không thể lưu kết quả trận đấu.");
                 timeProgressBar.setProgress(0);
                 timeLabel.setText("--");
                 setAnswersDisabled(true);
+                forfeitButton.setDisable(true);
             }
             default -> {
                 // Màn Battle chỉ xử lý message gameplay.
             }
+        }
+    }
+
+    @FXML
+    private void onForfeit() {
+        if (finished || gameClient == null) return;
+        Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION,
+                "Bạn sẽ thua trận và đối thủ được xử thắng. Bạn có chắc muốn đầu hàng?",
+                ButtonType.CANCEL, ButtonType.OK);
+        confirmation.setTitle("Đầu hàng");
+        confirmation.setHeaderText("Xác nhận đầu hàng");
+        if (confirmation.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) return;
+        forfeitButton.setDisable(true);
+        try {
+            gameClient.forfeitMatch();
+        } catch (IllegalStateException | IllegalArgumentException error) {
+            forfeitButton.setDisable(false);
+            questionLabel.setText("Không gửi được yêu cầu đầu hàng: " + error.getMessage());
         }
     }
 
@@ -157,8 +188,11 @@ public class BattleController {
                 answerButtons.get(i).setText(question.choices().get(i).content());
             }
             clearAnswerStyles();
+            if (!preserveFeedbackForNextQuestion) clearAnswerFeedback();
+            preserveFeedbackForNextQuestion = false;
             setAnswersDisabled(false);
             startCountdown(question.questionDurationSeconds(), question.matchRemainingSeconds());
+            UiMotion.fadeIn(questionLabel);
         } catch (RuntimeException e) {
             showProtocolError();
         }
@@ -181,18 +215,34 @@ public class BattleController {
             }
             stopCountdown();
             setAnswersDisabled(true);
+            if (feedbackClear != null) {
+                feedbackClear.stop();
+                feedbackClear = null;
+            }
+            preserveFeedbackForNextQuestion = false;
             if (result.chosenChoiceId() == null) {
                 timeProgressBar.setProgress(0);
                 timeLabel.setText("Hết giờ");
+                setAnswerFeedback("Hết giờ — đáp án đúng được tô xanh.", null);
             } else if (!correct) {
                 answerButtons.get(chosenIndex).getStyleClass().add("answer-wrong");
-                UiMotion.feedback(answerButtons.get(chosenIndex));
+                UiMotion.shake(answerButtons.get(chosenIndex));
                 timeLabel.setText("Sai");
+                setAnswerFeedback("Chưa đúng — đáp án đúng được tô xanh. Câu tiếp theo sau 2 giây.",
+                        "status-error");
             } else {
                 timeLabel.setText("Đúng");
+                setAnswerFeedback("Chính xác!", "status-success");
+                preserveFeedbackForNextQuestion = true;
+                feedbackClear = new PauseTransition(Duration.millis(600));
+                feedbackClear.setOnFinished(ignored -> {
+                    clearAnswerFeedback();
+                    feedbackClear = null;
+                });
+                feedbackClear.play();
             }
             answerButtons.get(correctIndex).getStyleClass().add("answer-correct");
-            UiMotion.feedback(answerButtons.get(correctIndex));
+            UiMotion.pulse(answerButtons.get(correctIndex));
         } catch (RuntimeException e) {
             showProtocolError();
         }
@@ -210,6 +260,8 @@ public class BattleController {
     private void showGameOver(JsonNode payload) {
         try {
             stopCountdown();
+            finished = true;
+            forfeitButton.setDisable(true);
             Payloads.GameOver result = Payloads.parseGameOver(payload);
             app.showResult(result.result(), result.myScore(), result.opponentScore(),
                     opponentUsername);
@@ -260,6 +312,18 @@ public class BattleController {
         for (Button button : answerButtons) {
             button.getStyleClass().removeAll("answer-correct", "answer-wrong");
         }
+    }
+
+    private void setAnswerFeedback(String text, String semanticStyle) {
+        answerFeedbackLabel.setText(text);
+        answerFeedbackLabel.getStyleClass().removeAll("status-success", "status-error");
+        if (semanticStyle != null) answerFeedbackLabel.getStyleClass().add(semanticStyle);
+        UiMotion.fadeIn(answerFeedbackLabel);
+    }
+
+    private void clearAnswerFeedback() {
+        answerFeedbackLabel.setText("");
+        answerFeedbackLabel.getStyleClass().removeAll("status-success", "status-error");
     }
 
     private int choiceIndex(Long choiceId) {

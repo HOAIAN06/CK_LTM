@@ -21,6 +21,8 @@
 - Lobby player card với camera status.
 - Toast, error banner, empty state, loading state.
 - Leaderboard update animation.
+- Báo cáo sau Quiz Room: KPI có mẫu số rõ ràng, bảng xếp hạng theo cột, phân bố đáp án
+  theo từng câu và cảnh báo riêng cho dữ liệu chưa lưu/lịch sử không tải được.
 
 ## Design System Sakura Arcade — hiện hành
 
@@ -63,6 +65,9 @@
   `rankUp` (thăng hạng/thắng), `toastIn`/`toastOut` (notification), `shimmer` (skeleton loading).
 - Countdown thời gian thực ở `QuizBattleController` chỉ pulse ở mốc giây thay đổi khi ≤ 5 giây
   để tránh tạo quá nhiều animation đồng thời.
+- Trả lời đúng: tô đáp án xanh, pulse và giữ nhãn success ngắn trong lúc câu kế tiếp xuất hiện ngay.
+  Trả lời sai: tô lựa chọn sai đỏ, tô đáp án đúng xanh và shake lựa chọn; server giữ câu hiện tại
+  2 giây để người chơi đọc feedback trước khi chuyển tiếp.
 
 ## Âm thanh (ĐÃ GỠ BỎ)
 
